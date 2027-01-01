@@ -14,6 +14,15 @@ export class ApiError extends Error {
   }
 }
 
+// SessionProvider checks the rejected token before clearing the active account.
+type RejectionListener = (token: string) => void;
+const listeners = new Set<RejectionListener>();
+
+export function onSessionRejected(listener: RejectionListener) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
 type Options = { method?: string; body?: unknown; token?: string | null };
 
 async function request<T>(path: string, { method = 'GET', body, token }: Options = {}): Promise<T> {
@@ -38,6 +47,7 @@ async function request<T>(path: string, { method = 'GET', body, token }: Options
 
   const data: unknown = await res.json().catch(() => null);
   if (!res.ok) {
+    if (res.status === 401 && token) listeners.forEach((listener) => listener(token));
     throw new ApiError(res.status, readableError(data) ?? `Server error (${res.status})`);
   }
   return data as T;

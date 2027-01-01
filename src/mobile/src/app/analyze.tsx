@@ -1,6 +1,6 @@
 // Self-analysis screen (Phase 4 Stage C): analyse YOUR OWN posts, with consent.
 // Reached from Profile. The model estimates your occupation + suggests interests.
-import { router, Stack } from 'expo-router';
+import { Redirect, router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,7 +11,7 @@ import { colors, space } from '../lib/theme';
 import { Button, Card, Chip, ErrorText, Field, Muted, Title } from '../lib/ui';
 
 export default function AnalyzeScreen() {
-  const { token } = useSession();
+  const { token, ready } = useSession();
   const [text, setText] = useState('');
   const [consent, setConsent] = useState(false);
   const [result, setResult] = useState<AnalyzeResult | null>(null);
@@ -33,6 +33,9 @@ export default function AnalyzeScreen() {
       setBusy(false);
     }
   }
+
+  if (!ready) return null;
+  if (!token) return <Redirect href="/onboarding" />;
 
   const occ = result?.occupation;
   return (

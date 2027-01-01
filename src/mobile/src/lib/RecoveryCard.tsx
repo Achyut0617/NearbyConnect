@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { AppState, Text } from 'react-native';
 
 import { api, ApiError } from './api';
@@ -16,11 +16,16 @@ export function RecoveryCard({ token }: { token: string }) {
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
 
+  const view = useRef(0);
   useFocusEffect(useCallback(() => {
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') setBackup(null);
+      if (state !== 'active') {
+        view.current++;
+        setBackup(null);
+      }
     });
     return () => {
+      view.current++;
       subscription.remove();
       setBackup(null);
       setAction(null);
@@ -29,12 +34,15 @@ export function RecoveryCard({ token }: { token: string }) {
 
   async function confirm() {
     if (!action || busy) return;
+    const currentView = view.current;
     setBusy(true);
     setError(null);
     setNote('');
     try {
       if (action === 'create') {
-        setBackup(await api.issueRecoveryCode(token));
+        const issued = await api.issueRecoveryCode(token);
+        if (currentView === view.current) setBackup(issued);
+        else setNote('A code was created while you were away. Generate a new one to see it.');
       } else {
         await api.revokeRecoveryCode(token);
         setNote('Recovery code revoked.');
