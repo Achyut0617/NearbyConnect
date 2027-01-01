@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from auth import get_current_user
 from db import get_db
 from models.user import User, utcnow
+from routers.profile import MAX_INTERESTS
 from routers.sharing import LOCATION_MAX_AGE, is_fresh
 from services.matching import find_matches
 
@@ -17,6 +18,7 @@ MAX_PEOPLE_RADIUS_M = 5000
 
 @router.get("/me/nearby-users")
 def nearby_users(radius_m: int = Query(2000, gt=0, le=MAX_PEOPLE_RADIUS_M),
+                 min_shared: int = Query(1, ge=1, le=MAX_INTERESTS),
                  me: User = Depends(get_current_user),
                  db: Session = Depends(get_db)):
     # Fairness + privacy: you can only see others while you are visible too.
@@ -36,4 +38,6 @@ def nearby_users(radius_m: int = Query(2000, gt=0, le=MAX_PEOPLE_RADIUS_M),
         )
     ).all()
     matches = find_matches(me, list(candidates), radius_m)
+    if min_shared > 1:
+        matches = [m for m in matches if len(m["shared_interests"]) >= min_shared]
     return {"radius_m": radius_m, "count": len(matches), "users": matches}
