@@ -106,10 +106,10 @@ export type Connection = {
 export const api = {
   health: () => request<{ status: string }>('/health'),
 
-  signUp: (display_name: string) =>
+  signUp: (display_name: string, interests: string[] = []) =>
     request<{ id: number; display_name: string; token: string }>('/users', {
       method: 'POST',
-      body: { display_name },
+      body: { display_name, interests },
     }),
 
   me: (token: string) => request<Me>('/me', { token }),

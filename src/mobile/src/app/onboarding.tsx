@@ -28,8 +28,7 @@ export default function Onboarding() {
     if (tags.length === 0) return setError('Add at least one interest, e.g. AI, startups.');
     setBusy(true);
     try {
-      const user = await api.signUp(name.trim());
-      await api.setInterests(user.token, tags);
+      const user = await api.signUp(name.trim(), tags);
       await signIn(user.token);
       setStep('location');
     } catch (e) {
