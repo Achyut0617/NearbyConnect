@@ -112,6 +112,12 @@ export const api = {
       body: { display_name, interests },
     }),
 
+  issueRecoveryCode: (token: string) =>
+    request<{ code: string; expires_at: string }>('/me/recovery-code', { method: 'POST', token }),
+
+  revokeRecoveryCode: (token: string) =>
+    request<void>('/me/recovery-code', { method: 'DELETE', token }),
+
   recover: (code: string) =>
     request<{ id: number; display_name: string; token: string }>('/sessions/recover', {
       method: 'POST',

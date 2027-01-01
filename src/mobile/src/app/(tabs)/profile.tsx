@@ -6,6 +6,7 @@ import { Alert, Linking, Platform, ScrollView, StyleSheet, Text, View } from 're
 import { api, API_URL, ApiError, parseInterests } from '../../lib/api';
 import { getPermission, PermissionState, requestPermission } from '../../lib/location';
 import { enablePush, PushResult, pushResultMessage } from '../../lib/push';
+import { RecoveryCard } from '../../lib/RecoveryCard';
 import { useSession } from '../../lib/session';
 import { colors, space } from '../../lib/theme';
 import { Button, Card, Chip, ErrorText, Field, Muted } from '../../lib/ui';
@@ -139,6 +140,7 @@ export default function ProfileScreen() {
         <Muted>Server: {API_URL}</Muted>
       </Card>
 
+      {token && <RecoveryCard token={token} />}
       <Button title="Sign out" kind="danger" onPress={confirmSignOut} />
     </ScrollView>
   );
