@@ -70,3 +70,9 @@ def recover(body: RecoveryRequest, db: Session = Depends(get_db)):
         raise HTTPException(400, "This recovery code is invalid or expired.")
     db.commit()
     return {"id": result.id, "display_name": result.display_name, "token": token}
+
+
+@router.delete("/me/session", status_code=204)
+def sign_out(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Discard the replacement token. A separately saved recovery code survives."""
+    _change_current(db, user, **_new_session_values(new_token()))

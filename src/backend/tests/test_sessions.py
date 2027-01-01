@@ -55,3 +55,23 @@ def test_expired_code_leaves_active_session_unchanged(client, make_user):
         db.commit()
     assert redeem(client, code).status_code == 400
     assert client.get("/me", headers=headers).status_code == 200
+
+
+def test_logout_ends_sharing_and_push_but_preserves_recovery(client, make_user):
+    uid, headers = make_user("A", ["ai"])
+    backup = issue(client, headers)["code"]
+    with SessionLocal() as db:
+        user = db.get(User, uid)
+        user.share_location = True
+        user.last_lat, user.last_lon = 1.0, 2.0
+        user.location_updated_at = utcnow()
+        user.push_token = "test device"
+        db.commit()
+    assert client.delete("/me/session").status_code == 401
+    assert client.delete("/me/session", headers=headers).status_code == 204
+    assert client.get("/me", headers=headers).status_code == 401
+    with SessionLocal() as db:
+        user = db.get(User, uid)
+        assert not user.share_location
+        assert user.last_lat is user.last_lon is user.location_updated_at is user.push_token is None
+    assert redeem(client, backup).json()["id"] == uid
