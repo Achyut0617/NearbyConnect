@@ -112,6 +112,12 @@ export const api = {
       body: { display_name, interests },
     }),
 
+  recover: (code: string) =>
+    request<{ id: number; display_name: string; token: string }>('/sessions/recover', {
+      method: 'POST',
+      body: { code },
+    }),
+
   me: (token: string) => request<Me>('/me', { token }),
 
   setInterests: (token: string, interests: string[]) =>
