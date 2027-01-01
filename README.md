@@ -32,7 +32,14 @@ pipeline. Built step by step; every step is tested.
 ### Privacy boundaries (enforced in code, see `DECISIONS.md`)
 - No scraping or profiling of specific non-consenting people.
 - Area analytics are aggregate-only (k-author threshold).
-- No raw location history; coordinates never logged; tokens stored hashed.
+- No raw location history; coordinates never logged; login and recovery credentials stored as hashes.
+
+## Accounts
+
+Save a one-use recovery code in Profile before signing out. It expires after
+30 days. [Authentication and recovery](docs/AUTHENTICATION.md) explains
+the client, API, permissions and the separate push notification token.
+See [deployment checks](docs/DEPLOYMENT.md) for running the API on a host.
 
 ## Run it
 

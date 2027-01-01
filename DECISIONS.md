@@ -88,3 +88,12 @@
 - Geoapify is optional: without GEOAPIFY_API_KEY the app behaves as before.
 - Categories without a clean OSM equivalent are skipped rather than guessed,
   so a backup result never invents a place type.
+
+## 2027-01-01 — Optional account recovery and revocable login
+
+Keep one login per account and avoid collecting email addresses. Let a signed-in
+person generate one recovery code, valid for 30 days. Store only its digest.
+Use one database update to consume the code and replace the old login.
+Sign-out and recovery both reset location sharing and push notifications.
+This supersedes the original no-recovery design. The trade-off is that losing
+both credentials still loses access. See [the walkthrough](docs/AUTHENTICATION.md).
