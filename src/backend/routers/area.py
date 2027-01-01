@@ -29,25 +29,30 @@ SEARCH_TERMS = 3
 PER_TERM_LIMIT = 50
 
 
-@router.get("/area-intel")
-def area_intel(place: str = Query(..., min_length=2, max_length=120),
-               _: User = Depends(get_current_user)):
+def normalized_place(place: str = Query(..., min_length=2, max_length=120)) -> str:
+    cleaned = " ".join(place.split())
+    if len(cleaned) < 2:
+        raise HTTPException(422, "Enter at least two characters for the place.")
+    return cleaned
+
+
+def _facts(place: str):
     try:
-        facts = lookup_place(place)
+        return lookup_place(place)
     except PlaceNotFound:
         raise HTTPException(404, f"Couldn't find trusted info for {place!r}.")
+
+
+@router.get("/area-intel")
+def area_intel(place: str = Depends(normalized_place), _: User = Depends(get_current_user)):
+    facts = _facts(place)
     terms = extract_terms(facts)
     return {"facts": facts.to_dict(), "terms": terms.to_dict()}
 
 
 @router.get("/area-trends")
-def area_trends(place: str = Query(..., min_length=2, max_length=120),
-                _: User = Depends(get_current_user)):
-    try:
-        facts = lookup_place(place)
-    except PlaceNotFound:
-        raise HTTPException(404, f"Couldn't find trusted info for {place!r}.")
-
+def area_trends(place: str = Depends(normalized_place), _: User = Depends(get_current_user)):
+    facts = _facts(place)
     terms = extract_terms(facts)
     search_terms = terms.keywords[:SEARCH_TERMS] or [facts.name or place]
 
