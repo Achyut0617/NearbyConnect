@@ -1,7 +1,7 @@
 // People tab: opt-in location sharing + nearby NearbyConnect users with shared interests.
 // Only NearbyConnect users who turned sharing on ever appear here.
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -37,6 +37,9 @@ export default function PeopleScreen() {
   const { token } = useSession();
   const [sharing, setSharing] = useState<boolean | null>(null); // null = loading
   const [switchBusy, setSwitchBusy] = useState(false);
+  const [multiple, setMultiple] = useState(false);
+  const requestId = useRef(0);
+  const updates = useRef(new Set<Promise<unknown>>());
   const [radius, setRadius] = useState(2000);
   const [users, setUsers] = useState<NearbyUser[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(false);
@@ -47,29 +50,43 @@ export default function PeopleScreen() {
   /** While sharing is on, send a fresh location (keeps it from going stale after 2 h). */
   const refreshMyLocation = useCallback(async () => {
     if (!token) return;
+    const id = requestId.current;
     const { lat, lon } = await getCurrentCoords();
-    await api.shareLocation(token, lat, lon);
+    if (requestId.current !== id) return;
+    const update = api.shareLocation(token, lat, lon);
+    updates.current.add(update);
+    try {
+      await update;
+    } finally {
+      updates.current.delete(update);
+    }
   }, [token]);
 
   const loadUsers = useCallback(async () => {
     if (!token) return;
     setError(null);
+    const id = ++requestId.current;
     setLoadingUsers(true);
+    setUsers([]);
     try {
       await refreshMyLocation();
-      const res = await api.nearbyUsers(token, radius);
+      if (id !== requestId.current) return;
+      const res = await api.nearbyUsers(token, radius, multiple ? 2 : 1);
+      if (id !== requestId.current) return;
       setUsers(res.users);
     } catch (e) {
+      if (id !== requestId.current) return;
       setError(e instanceof ApiError ? e.message : "Couldn't get your location.");
     } finally {
-      setLoadingUsers(false);
+      if (id === requestId.current) setLoadingUsers(false);
     }
-  }, [token, radius, refreshMyLocation]);
+  }, [token, radius, multiple, refreshMyLocation]);
 
   // When the tab opens: read sharing status from the server; reload if sharing.
   useFocusEffect(
     useCallback(() => {
       if (!token) return;
+      setRequested({});
       api
         .sharingStatus(token)
         .then((s) => setSharing(s.sharing))
@@ -85,7 +102,7 @@ export default function PeopleScreen() {
   }, [sharing, loadUsers]);
 
   async function toggleSharing(next: boolean) {
-    if (!token) return;
+    if (!token || switchBusy) return;
     setError(null);
     if (next) {
       const ok = await confirm(
@@ -106,6 +123,10 @@ export default function PeopleScreen() {
         await refreshMyLocation();
         setSharing(true);
       } else {
+        requestId.current++;
+        setLoadingUsers(false);
+        // Stop after previously sent updates settle, so none can restore sharing.
+        await Promise.allSettled([...updates.current]);
         await api.stopSharing(token); // the server erases your stored location
         setSharing(false);
         setUsers([]);
@@ -152,7 +173,13 @@ export default function PeopleScreen() {
         </Muted>
       </Card>
       <ErrorText message={error} />
-      {sharing && <RadiusPicker options={RADII} value={radius} onChange={setRadius} />}
+      {sharing && !switchBusy && <RadiusPicker options={RADII} value={radius} onChange={setRadius} />}
+      {sharing && !switchBusy && (
+        <View style={styles.switchRow}>
+          <Text style={styles.switchLabel}>At least two shared interests</Text>
+          <Switch value={multiple} onValueChange={setMultiple} accessibilityLabel="At least two shared interests" />
+        </View>
+      )}
       {sharing && loadingUsers && !refreshing && <ActivityIndicator />}
     </View>
   );
@@ -164,12 +191,12 @@ export default function PeopleScreen() {
       data={sharing ? users : []}
       keyExtractor={(u) => String(u.user_id)}
       ListHeaderComponent={header}
-      refreshControl={sharing ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
+      refreshControl={sharing && !switchBusy ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
       ListEmptyComponent={
         sharing && !loadingUsers ? (
           <Muted>
-            No one with shared interests is sharing nearby right now. Pull down to check again, or try a
-            bigger radius.
+            {multiple ? 'No matches with two shared interests. Try turning the filter off.'
+              : 'No matches nearby. Pull down to check again or try a bigger radius.'}
           </Muted>
         ) : undefined
       }

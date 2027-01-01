@@ -74,3 +74,29 @@ def test_get_me(client, make_user):
     uid, headers = make_user("Alice", ["ai"])
     assert client.get("/me", headers=headers).json() == {
         "id": uid, "display_name": "Alice", "interests": ["ai"]}
+
+
+def test_private_responses_are_not_cacheable(client, make_user):
+    signup = client.post("/users", json={"display_name": "A"})
+    assert signup.headers["cache-control"] == "no-store"
+    _, headers = make_user()
+    assert client.get("/me", headers=headers).headers["cache-control"] == "no-store"
+    missing = client.get("/me")
+    assert missing.headers["www-authenticate"] == "Bearer"
+    assert missing.headers["cache-control"] == "no-store"
+
+
+def test_signup_saves_initial_interests_in_one_request(client):
+    created = client.post("/users", json={"display_name": "A", "interests": [" AI ", "ai", "Music"]})
+    assert created.status_code == 201
+    token = created.json()["token"]
+    me = client.get("/me", headers={"Authorization": f"Bearer {token}"})
+    assert me.json()["interests"] == ["ai", "music"]
+
+
+def test_invalid_interests_never_create_a_partial_account(client):
+    for tags in [["x" * 41], ["ai"] * 21]:
+        result = client.post("/users", json={"display_name": "A", "interests": tags})
+        assert result.status_code == 422
+    with SessionLocal() as db:
+        assert db.scalar(select(User)) is None

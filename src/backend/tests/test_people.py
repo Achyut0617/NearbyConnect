@@ -129,3 +129,36 @@ def test_rough_distance():
     assert rough_distance(100) == 100
     assert rough_distance(101) == 200
     assert rough_distance(340) == 400
+
+
+def test_incomplete_locations_never_reach_matcher(client, make_user, monkeypatch):
+    _, me = make_user("Me", ["ai"])
+    share(client, me, HOME)
+    uid, other = make_user("Other", ["ai"])
+    share(client, other, CLOSE)
+    with SessionLocal() as db:
+        db.get(User, uid).last_lon = None
+        db.commit()
+    seen = []
+
+    def capture(user, candidates, radius):
+        seen.extend(candidates)
+        return []
+
+    monkeypatch.setattr("routers.people.find_matches", capture)
+    assert nearby(client, me).status_code == 200
+    assert seen == []
+
+
+def test_minimum_overlap_is_optional_and_bounded(client, make_user):
+    _, me = make_user("Me", ["ai", "music"])
+    _, first = make_user("First", ["ai"])
+    _, second = make_user("Second", ["music", "ai"])
+    for who in [me, first, second]:
+        share(client, who, HOME)
+    assert nearby(client, me).json()["count"] == 2
+    matches = nearby(client, me, min_shared=2).json()["users"]
+    assert [m["display_name"] for m in matches] == ["Second"]
+    assert nearby(client, me, min_shared=3).json()["count"] == 0
+    for invalid in (0, 21):
+        assert nearby(client, me, min_shared=invalid).status_code == 422

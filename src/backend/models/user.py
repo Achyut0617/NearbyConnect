@@ -26,6 +26,8 @@ class User(Base):
     display_name: Mapped[str] = mapped_column(String(50))
     # We store a HASH of the login token, never the token itself.
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    recovery_hash: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
+    recovery_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # e.g. ["ai", "startups"]
     interests: Mapped[list] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

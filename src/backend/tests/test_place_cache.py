@@ -130,3 +130,96 @@ def test_shared_cache_uses_the_backup_provider():
     from services.place_cache import place_cache
     from services.places_provider import fetch_places_with_backup
     assert place_cache._fetch is fetch_places_with_backup
+
+
+def test_slow_fetch_gets_its_full_lifetime_after_completion():
+    clock = FakeClock()
+    calls = []
+
+    def slow(*args):
+        calls.append(args)
+        clock.now += 60
+        return []
+
+    cache = PlaceCache(slow, ttl_seconds=60, clock=clock)
+    cache.get(1, 2, 300)
+    clock.now += 59
+    cache.get(1, 2, 300)
+    assert len(calls) == 1
+    clock.now += 1
+    cache.get(1, 2, 300)
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_simultaneous_requests_share_results_or_errors(monkeypatch, fail):
+    from concurrent.futures import Future, ThreadPoolExecutor
+    from threading import Event
+
+    entered, waiting = Event(), Event()
+    calls = []
+
+    class ObservedFuture(Future):
+        def result(self, timeout=None):
+            waiting.set()
+            return super().result(timeout=3)
+
+    monkeypatch.setattr("services.place_cache.Future", ObservedFuture)
+
+    def provider(lat, lon, radius):
+        calls.append(lat)
+        if lat == 1 and calls.count(1) == 1:
+            entered.set()
+            assert waiting.wait(3)
+            if fail:
+                raise OverpassUnavailable("busy")
+        return [{"lat": lat}]
+
+    cache = PlaceCache(provider)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(cache.get, 1, 2, 300)
+        assert entered.wait(3)
+        assert cache.get(5, 2, 300) == [{"lat": 5}]
+        second = pool.submit(cache.get, 1, 2, 300)
+        for future in (first, second):
+            if fail:
+                with pytest.raises(OverpassUnavailable):
+                    future.result(timeout=3)
+            else:
+                assert future.result(timeout=3) == [{"lat": 1}]
+    assert calls == [1, 5]
+    assert cache.get(1, 2, 300) == [{"lat": 1}]
+    assert len(calls) == (3 if fail else 2)
+
+
+def test_clear_while_fetching_does_not_restore_old_places():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    entered, finish = Event(), Event()
+
+    def fetch(*args):
+        if entered.is_set():
+            return [{"name": "fresh"}]
+        entered.set()
+        assert finish.wait(3)
+        return [{"name": "old"}]
+
+    cache = PlaceCache(fetch)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        old = pool.submit(cache.get, 1, 2, 300)
+        assert entered.wait(3)
+        cache.clear()
+        assert cache.get(1, 2, 300)[0]["name"] == "fresh"
+        finish.set()
+        assert old.result(timeout=3)[0]["name"] == "old"
+    assert cache.get(1, 2, 300)[0]["name"] == "fresh"
+
+
+def test_nested_tags_cannot_be_changed_by_other_callers():
+    original = [{"tags": {"name": "Cafe"}}]
+    cache = PlaceCache(lambda *args: original)
+    first = cache.get(1, 2, 300)
+    first[0]["tags"]["name"] = "changed"
+    original[0]["tags"].clear()
+    assert cache.get(1, 2, 300)[0]["tags"]["name"] == "Cafe"

@@ -14,6 +14,15 @@ export class ApiError extends Error {
   }
 }
 
+// SessionProvider checks the rejected token before clearing the active account.
+type RejectionListener = (token: string) => void;
+const listeners = new Set<RejectionListener>();
+
+export function onSessionRejected(listener: RejectionListener) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
 type Options = { method?: string; body?: unknown; token?: string | null };
 
 async function request<T>(path: string, { method = 'GET', body, token }: Options = {}): Promise<T> {
@@ -38,6 +47,7 @@ async function request<T>(path: string, { method = 'GET', body, token }: Options
 
   const data: unknown = await res.json().catch(() => null);
   if (!res.ok) {
+    if (res.status === 401 && token) listeners.forEach((listener) => listener(token));
     throw new ApiError(res.status, readableError(data) ?? `Server error (${res.status})`);
   }
   return data as T;
@@ -89,7 +99,7 @@ export type ConnectRequest = {
   id: number;
   from_user: UserRef;
   to_user: UserRef;
-  status: 'pending' | 'accepted' | 'declined';
+  status: 'pending' | 'accepted' | 'declined' | 'withdrawn';
   created_at: string | null;
   responded_at: string | null;
 };
@@ -106,10 +116,24 @@ export type Connection = {
 export const api = {
   health: () => request<{ status: string }>('/health'),
 
-  signUp: (display_name: string) =>
+  signUp: (display_name: string, interests: string[] = []) =>
     request<{ id: number; display_name: string; token: string }>('/users', {
       method: 'POST',
-      body: { display_name },
+      body: { display_name, interests },
+    }),
+
+  signOut: (token: string) => request<void>('/me/session', { method: 'DELETE', token }),
+
+  issueRecoveryCode: (token: string) =>
+    request<{ code: string; expires_at: string }>('/me/recovery-code', { method: 'POST', token }),
+
+  revokeRecoveryCode: (token: string) =>
+    request<void>('/me/recovery-code', { method: 'DELETE', token }),
+
+  recover: (code: string) =>
+    request<{ id: number; display_name: string; token: string }>('/sessions/recover', {
+      method: 'POST',
+      body: { code },
     }),
 
   me: (token: string) => request<Me>('/me', { token }),
@@ -132,9 +156,9 @@ export const api = {
   stopSharing: (token: string) =>
     request<SharingStatus>('/me/location', { method: 'DELETE', token }),
 
-  nearbyUsers: (token: string, radius_m: number) =>
+  nearbyUsers: (token: string, radius_m: number, minShared = 1) =>
     request<{ radius_m: number; count: number; users: NearbyUser[] }>(
-      `/me/nearby-users?radius_m=${radius_m}`,
+      `/me/nearby-users?radius_m=${radius_m}&min_shared=${minShared}`,
       { token },
     ),
 
@@ -143,6 +167,9 @@ export const api = {
 
   listRequests: (token: string) =>
     request<{ incoming: ConnectRequest[]; outgoing: ConnectRequest[] }>('/connect-requests', { token }),
+
+  withdraw: (token: string, id: number) =>
+    request<ConnectRequest>(`/connect-requests/${id}/withdraw`, { method: 'POST', token }),
 
   accept: (token: string, id: number) =>
     request<ConnectRequest>(`/connect-requests/${id}/accept`, { method: 'POST', token }),

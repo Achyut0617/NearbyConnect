@@ -23,6 +23,14 @@ class Post:
     author_ref: str                   # hashed; for distinct-author counting only
     hashtags: list[str] = field(default_factory=list)
     created_utc: float | None = None
+    post_ref: str | None = field(default=None, repr=False)
+
+
+def post_reference(source: str, item_id: str | None) -> str | None:
+    """Temporary identifier for merging keyword searches. Never returned by the API."""
+    if not item_id:
+        return None
+    return hashlib.sha256(f"{source}:post:{item_id}".encode()).hexdigest()
 
 
 def hash_author(source: str, raw_id: str) -> str:

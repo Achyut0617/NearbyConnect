@@ -7,12 +7,12 @@ nothing touches any third-party platform.
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.orm import Session
 
 from auth import get_current_user
 from db import get_db
-from models.connect_request import ACCEPTED, DECLINED, PENDING, ConnectRequest
+from models.connect_request import ACCEPTED, DECLINED, PENDING, WITHDRAWN, ConnectRequest
 from models.user import User, as_utc, utcnow
 from services.push import notify_user
 
@@ -108,15 +108,28 @@ def _respond(request_id: int, new_status: str, me: User, db: Session) -> Connect
     # Same 404 for "doesn't exist" and "not yours", so ids can't be probed.
     if req is None or me.id not in (req.from_user_id, req.to_user_id):
         raise HTTPException(404, "Request not found.")
-    if req.to_user_id != me.id:
+    if new_status == WITHDRAWN:
+        if req.from_user_id != me.id:
+            raise HTTPException(403, "Only the sender can withdraw a request.")
+    elif req.to_user_id != me.id:
         raise HTTPException(403, "Only the person who received the request can answer it.")
-    if req.status != PENDING:
-        raise HTTPException(409, f"This request was already {req.status}.")
-    req.status = new_status
-    req.responded_at = utcnow()
+    # A sender withdrawing and a recipient answering may race. Only one wins.
+    changed = db.execute(
+        update(ConnectRequest)
+        .where(ConnectRequest.id == request_id, ConnectRequest.status == PENDING)
+        .values(status=new_status, responded_at=utcnow())
+        .execution_options(synchronize_session=False)
+    )
+    if changed.rowcount != 1:
+        raise HTTPException(409, "This request is no longer pending.")
     db.commit()
     db.refresh(req)
     return req
+
+
+@router.post("/connect-requests/{request_id}/withdraw")
+def withdraw(request_id: int, me: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return _out(_respond(request_id, WITHDRAWN, me, db))
 
 
 @router.post("/connect-requests/{request_id}/accept")

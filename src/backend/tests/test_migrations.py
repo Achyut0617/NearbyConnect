@@ -60,8 +60,9 @@ def test_old_create_all_database_is_adopted_without_losing_data(tmp_path):
     from sqlalchemy import text
 
     from db import migrate_database
-    engine = create_engine(f"sqlite:///{tmp_path / 'old.db'}")
-    Base.metadata.create_all(engine)                    # how pre-step-27 DBs were made
+    engine = run("upgrade", tmp_path / "old.db", "0001")
+    with engine.begin() as conn:
+        conn.execute(text("DROP TABLE alembic_version"))  # simulate a pre-Alembic DB
     with engine.begin() as conn:
         conn.execute(text(
             "INSERT INTO users (display_name, token_hash, interests, created_at, "
@@ -70,4 +71,21 @@ def test_old_create_all_database_is_adopted_without_losing_data(tmp_path):
     assert migrate_database(engine) == "upgraded"       # second start: normal path
     with engine.connect() as conn:
         assert conn.execute(text("SELECT display_name FROM users")).scalar() == "Achyut"
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0001"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0002"
+
+
+def test_existing_login_survives_recovery_migration_and_rollback(tmp_path):
+    from sqlalchemy import text
+
+    path = tmp_path / "v1.db"
+    original = run("upgrade", path, "0001")
+    with original.begin() as conn:
+        conn.execute(text("INSERT INTO users (display_name, token_hash, interests, created_at, "
+                          "share_location) VALUES ('A', 'digest', '[]', '2026-11-25', 0)"))
+    upgraded = run("upgrade", path, "head")
+    with upgraded.connect() as conn:
+        assert conn.execute(text("SELECT token_hash, recovery_hash, recovery_expires_at "
+                                 "FROM users")).one() == ("digest", None, None)
+    rolled_back = run("downgrade", path, "0001")
+    with rolled_back.connect() as conn:
+        assert conn.scalar(text("SELECT token_hash FROM users")) == "digest"

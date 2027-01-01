@@ -51,6 +51,7 @@ def test_area_trends_aggregates_and_hides_identities(client, make_user, patch_lo
 
     body = client.get("/area-trends", params={"place": "Loni Kalbhor"}, headers=h).json()
     assert body["trends"]["sources_used"] == ["reddit"]
+    assert body["trends"]["total_posts"] == 25  # same posts across keywords
     assert any(t["term"] == "cricket" for t in body["trends"]["topics"])
     assert body["sources_skipped"]["youtube"]
     # No author ref should appear anywhere.
@@ -67,3 +68,23 @@ def test_area_trends_all_sources_skipped(client, make_user, patch_lookup, monkey
     assert body["trends"]["sources_used"] == []
     assert body["trends"]["total_posts"] == 0
     assert set(body["sources_skipped"]) == {"reddit", "youtube"}
+
+
+@pytest.mark.parametrize("path", ["/area-intel", "/area-trends"])
+def test_place_queries_are_normalized_before_provider_calls(client, make_user, monkeypatch, path):
+    _, headers = make_user()
+    seen = []
+
+    def lookup(place):
+        seen.append(place)
+        return FACTS
+
+    monkeypatch.setattr(area, "lookup_place", lookup)
+    for module in (area.reddit, area.youtube):
+        monkeypatch.setattr(module, "search", lambda *args, **kwargs: [])
+    for invalid in ("    ", " x ", "z" * 121):
+        assert client.get(path, params={"place": invalid}, headers=headers).status_code == 422
+    assert not seen
+    result = client.get(path, params={"place": "  Loni   Kalbhor   "}, headers=headers)
+    assert result.status_code == 200
+    assert seen == ["Loni Kalbhor"]

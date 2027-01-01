@@ -89,7 +89,16 @@ def aggregate(
     tag_mentions: dict[str, int] = defaultdict(int)
     sent_pos = sent_neg = 0
 
+    seen = set()
     for p in posts:
+        # Prefer a provider ID. For older fixtures or incomplete responses,
+        # only collapse identical content from the same account and time.
+        key = (p.source, p.post_ref) if p.post_ref else (
+            p.source, p.author_ref, p.created_utc, p.text, tuple(sorted(p.hashtags))
+        )
+        if key in seen:
+            continue
+        seen.add(key)
         for word in _words(p.text):
             topic_authors[word].add(p.author_ref)
             topic_mentions[word] += 1
@@ -125,7 +134,7 @@ def aggregate(
     return AreaTrends(
         place=place,
         sources_used=sources_used,
-        total_posts=len(posts),
+        total_posts=len(seen),
         topics=topics,
         hashtags=hashtags,
         sentiment=sentiment,

@@ -10,11 +10,12 @@ import { useSession } from '../lib/session';
 import { colors, space } from '../lib/theme';
 import { Button, Card, ErrorText, Field, Muted, Title } from '../lib/ui';
 
-type Step = 'welcome' | 'signup' | 'location';
+type Step = 'recover' | 'welcome' | 'signup' | 'location';
 
 export default function Onboarding() {
   const { signIn } = useSession();
   const [step, setStep] = useState<Step>('welcome');
+  const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [interests, setInterests] = useState('');
   const [busy, setBusy] = useState(false);
@@ -28,12 +29,27 @@ export default function Onboarding() {
     if (tags.length === 0) return setError('Add at least one interest, e.g. AI, startups.');
     setBusy(true);
     try {
-      const user = await api.signUp(name.trim());
-      await api.setInterests(user.token, tags);
+      const user = await api.signUp(name.trim(), tags);
       await signIn(user.token);
       setStep('location');
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function recoverAccount() {
+    if (busy || !code.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const session = await api.recover(code.trim());
+      setCode('');
+      await signIn(session.token);
+      router.replace('/');
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not save this login on your device.');
     } finally {
       setBusy(false);
     }
@@ -68,7 +84,24 @@ export default function Onboarding() {
                 <PromiseRow text="We don't keep a history of where you've been." />
                 <PromiseRow text="We never look up or contact people on other social apps for you." />
               </Card>
-              <Button title="Get started" onPress={() => setStep('signup')} />
+              <Button title="Create account" onPress={() => setStep('signup')} />
+              <Button title="Use a recovery code" kind="secondary" onPress={() => setStep('recover')} />
+            </>
+          )}
+
+          {step === 'recover' && (
+            <>
+              <Title>Return to your account</Title>
+              <Muted>
+                Enter the code you saved in Profile. This signs out your previous device and stops
+                location sharing. Create a fresh code in Profile after you return.
+              </Muted>
+              <Field label="Recovery code" value={code} onChangeText={setCode}
+                secureTextEntry autoCapitalize="none" autoCorrect={false} editable={!busy} />
+              <ErrorText message={error} />
+              <Button title="Recover account" onPress={recoverAccount} disabled={!code.trim()} loading={busy} />
+              <Button title="Back" kind="secondary" disabled={busy}
+                onPress={() => { setCode(''); setError(null); setStep('welcome'); }} />
             </>
           )}
 
@@ -93,6 +126,8 @@ export default function Onboarding() {
               />
               <ErrorText message={error} />
               <Button title="Continue" onPress={handleSignUp} loading={busy} />
+              <Button title="Back" kind="secondary" disabled={busy}
+                onPress={() => { setError(null); setStep('welcome'); }} />
             </>
           )}
 

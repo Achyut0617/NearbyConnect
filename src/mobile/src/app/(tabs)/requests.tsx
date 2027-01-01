@@ -37,13 +37,14 @@ export default function RequestsScreen() {
     }, [load]),
   );
 
-  async function answer(id: number, action: 'accept' | 'decline') {
-    if (!token) return;
+  async function answer(id: number, action: 'accept' | 'decline' | 'withdraw') {
+    if (!token || busyId !== null) return;
     setBusyId(id);
     try {
-      await (action === 'accept' ? api.accept(token, id) : api.decline(token, id));
+      await api[action](token, id);
       await load();
     } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 409)) await load();
       setError(e instanceof ApiError ? e.message : 'Could not update the request.');
     } finally {
       setBusyId(null);
@@ -72,14 +73,14 @@ export default function RequestsScreen() {
           <Muted>wants to connect with you.</Muted>
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
-              <Button title="Accept" onPress={() => answer(r.id, 'accept')} loading={busyId === r.id} />
+              <Button title="Accept" onPress={() => answer(r.id, 'accept')} disabled={busyId !== null} loading={busyId === r.id} />
             </View>
             <View style={{ flex: 1 }}>
               <Button
                 title="Decline"
                 kind="secondary"
                 onPress={() => answer(r.id, 'decline')}
-                disabled={busyId === r.id}
+                disabled={busyId !== null}
               />
             </View>
           </View>
@@ -92,6 +93,8 @@ export default function RequestsScreen() {
         <Card key={r.id}>
           <Text style={styles.name}>{r.to_user.display_name}</Text>
           <Muted>Waiting for them to accept.</Muted>
+          <Button title="Withdraw request" kind="secondary" disabled={busyId !== null}
+            loading={busyId === r.id} onPress={() => answer(r.id, 'withdraw')} />
         </Card>
       ))}
 

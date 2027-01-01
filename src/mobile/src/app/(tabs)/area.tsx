@@ -16,13 +16,20 @@ export default function AreaScreen() {
   const [error, setError] = useState<string | null>(null);
 
   async function search() {
-    if (!token || !place.trim()) return;
+    if (!token || busy) return;
+    const query = place.trim().replace(/\s+/g, ' ');
+    if (query.length < 2) {
+      setResult(null);
+      setError('Enter at least two characters for the place.');
+      return;
+    }
+    setPlace(query);
     Keyboard.dismiss();
     setError(null);
     setBusy(true);
     setResult(null);
     try {
-      setResult(await api.areaTrends(token, place.trim()));
+      setResult(await api.areaTrends(token, query));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not look up that place.');
     } finally {
@@ -31,13 +38,18 @@ export default function AreaScreen() {
   }
 
   const trends = result?.trends;
+  const skipped = Object.keys(result?.sources_skipped ?? {});
+  const partial = skipped.filter((name) => trends?.sources_used.includes(name));
+  const unavailable = skipped.filter((name) => !trends?.sources_used.includes(name));
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled">
       <Field
         label="Explore an area"
         value={place}
-        onChangeText={setPlace}
+        onChangeText={(value) => { setPlace(value); setError(null); setResult(null); }}
+        editable={!busy}
+        maxLength={120}
         placeholder="e.g. Loni Kalbhor, Pune"
         autoCapitalize="words"
         onSubmitEditing={search}
@@ -73,14 +85,14 @@ export default function AreaScreen() {
             {trends && trends.sources_used.length > 0 ? (
               <>
                 <Muted>
-                  From {trends.total_posts} public posts on {trends.sources_used.join(', ')} ·
-                  mood: {trends.sentiment.mood}
+                  {trends.total_posts} distinct posts from {trends.sources_used.join(', ')}
+                  {trends.total_posts > 0 ? ` · Mood: ${trends.sentiment.mood}` : ''}
                 </Muted>
                 {trends.topics.length > 0 ? (
                   trends.topics.slice(0, 10).map((t) => (
                     <View key={t.term} style={styles.row}>
                       <Text style={styles.term}>{t.term}</Text>
-                      <Text style={styles.count}>{t.distinct_authors} people</Text>
+                      <Text style={styles.count}>{t.distinct_authors} accounts</Text>
                     </View>
                   ))
                 ) : (
@@ -89,12 +101,17 @@ export default function AreaScreen() {
               </>
             ) : (
               <Muted>
-                No trend sources connected. Add free Reddit / YouTube API keys (see
-                docs/API_KEYS.md) to enable this.
+                No trend sources are available right now. You can still explore the place facts above.
               </Muted>
             )}
-            {result.sources_skipped && (
-              <Muted>Skipped: {Object.keys(result.sources_skipped).join(', ')}</Muted>
+            {partial.length > 0 && <Muted>Some searches failed for {partial.join(', ')}. Counts are partial.</Muted>}
+            {unavailable.length > 0 && <Muted>Unavailable sources: {unavailable.join(', ')}.</Muted>}
+            {!!trends?.hashtags.length && (
+              <View style={styles.chips}>
+                {trends.hashtags.slice(0, 8).map((tag) => (
+                  <Chip key={tag.term} text={`${tag.term} · ${tag.distinct_authors} accounts`} />
+                ))}
+              </View>
             )}
           </Card>
 

@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from db import migrate_database
-from routers import area, connect, location, people, profile, profiling, push_tokens, sharing
+from routers import area, connect, location, people, profile, profiling, push_tokens, sessions, sharing
 
 
 @asynccontextmanager
@@ -21,12 +21,24 @@ app = FastAPI(title="NearbyConnect API", lifespan=lifespan)
 # For production, set CORS_ORIGINS to your real web address(es), comma separated.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv("CORS_ORIGINS", "*").split(","),
+    allow_origins=[origin.strip() for origin in os.getenv("CORS_ORIGINS", "*").split(",")
+                   if origin.strip()],
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def protect_private_responses(request, call_next):
+    response = await call_next(request)
+    if "authorization" in request.headers or request.method != "GET" or response.status_code == 401:
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 app.include_router(location.router)
 app.include_router(profile.router)
+app.include_router(sessions.router)
 app.include_router(sharing.router)
 app.include_router(people.router)
 app.include_router(connect.router)
@@ -39,3 +51,21 @@ app.include_router(profiling.router)
 def health():
     """Simple check that the server is alive. No logic yet."""
     return {"status": "ok"}
+
+
+@app.get("/ready")
+def ready():
+    """Only route traffic once the database and the users table are available."""
+    from fastapi.responses import JSONResponse
+    from sqlalchemy import select
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from db import SessionLocal
+    from models.user import User
+
+    try:
+        with SessionLocal() as db:
+            db.execute(select(User.id).limit(1)).first()
+    except SQLAlchemyError:
+        return JSONResponse({"status": "unavailable"}, status_code=503)
+    return {"status": "ready"}

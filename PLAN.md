@@ -277,25 +277,61 @@ Maharashtra, then widen. Build in the order Stage A -> B -> C.
       (193 total).
 - [ ] 28. Deploy the backend online so the app works away from home Wi-Fi.
 
+## January 2027 release plan
+
+Owner for steps 28–32 is @Achyut0617. Review the feature branch before deploying.
+The table groups the 30 planned commits and one follow-up test by feature.
+
+| Step | Issue | Commits | Acceptance check |
+| --- | --- | --- | --- |
+| 28 | [Deployment readiness](https://github.com/Achyut0617/NearbyConnect/issues/2) | 1–3 | Check the database separately from process health. Document the hosting steps. |
+| 29 | [Account lifecycle](https://github.com/Achyut0617/NearbyConnect/issues/3) | 4–16 | Existing clients can sign up. A user with a saved recovery code can return after sign-out. The previous login stops working. |
+| 30 | [Nearby places](https://github.com/Achyut0617/NearbyConnect/issues/4) | 17–20 | Simultaneous lookups share work. The feed handles an unavailable provider. |
+| 31 | [People and requests](https://github.com/Achyut0617/NearbyConnect/issues/5) | 21–25 | Show recent opt-in matches. Senders can withdraw a pending request and only recipients can answer. |
+| 32 | [Area insights](https://github.com/Achyut0617/NearbyConnect/issues/6) | 26–29 | Normalize queries, count repeated results once and explain partial sources. |
+| Review | All five issues | 30 | Run backend tests, migration checks and the mobile typecheck. Record remaining device and hosting checks. |
+| Recovery check | [Account lifecycle](https://github.com/Achyut0617/NearbyConnect/issues/3) | 31 | Recover without signing out. Verify the old phone stops sharing and receiving notifications while the new session still receives requests. |
+
+A hosting target and a deployment window are still open decisions for step 28.
+
 ## Explicitly deferred / out of scope for now
 - Scraping individual people's social profiles — not building this, ever.
 - Automated follow/connect on LinkedIn/Instagram/X — ToS violation, skip.
 - Paid APIs (Google Places, Eventbrite) — swap in once free version works.
 - Enterprise scaling — revisit after Phase 3 works for ~1 real user (you).
 
-## Current status
-Last done: step 27 (Alembic migrations); step 26 (Geoapify backup) before it. Phases 1-4 complete, backend AND app
-(193 backend tests pass; mobile `tsc --noEmit` clean, re-checked 2026-11-22).
-Next: (a) you add Reddit+YouTube keys (docs/API_KEYS.md) to try live trends;
-(b) test the app on a real phone (development build, see step 14);
-(c) optional: add a free GEOAPIFY_API_KEY (docs/API_KEYS.md);
-(d) Phase 5 step 28 (deploy the backend online; needs a hosting account).
-Phase 4 scope: Maharashtra first. Aggregate-only area trends (k-author >= 20),
-occupation model on consent/benchmark/synthetic data only, NO profiling of
-specific strangers (see Phase 4 privacy boundary above).
-Deploy: Docker + docker-compose; CI in .github/workflows/ci.yml.
-Known limits: first Overpass lookup per spot still slow / sometimes 503
-(repeats are cached for 10 min); push needs a dev build; profiling
-accuracy numbers are on synthetic data (upper bound); Geoapify backup
-untried with a real key;
-Docker build unverified locally (CI builds it) | Blockers: none
+## Current status on 2027-01-01
+
+The January feature branch implements steps 29–32 and the readiness work for
+step 28. The public service has not been deployed.
+
+- [x] 28a. Add a database readiness probe, configurable port and [rollout guide](docs/DEPLOYMENT.md).
+- [ ] 28b. Select hosting, stage the API with HTTPS, and verify connectivity on mobile data.
+- [x] 29. Add atomic sign-up, [one-use recovery and server sign-out](docs/AUTHENTICATION.md).
+- [x] 30. Share concurrent lookups, preserve cache lifetime and label older feed results after a failed refresh.
+- [x] 31. Filter opt-in matches by shared interests and let senders withdraw pending requests.
+- [x] 32. Normalize place searches, merge repeated posts and distinguish partial trend sources.
+
+### Checks on the branch
+
+| Check | Result |
+| --- | --- |
+| Backend on Python 3.12 | 219 passed, one live Overpass test excluded by the default settings. One Starlette dependency deprecation warning. |
+| Database | SQLite and PostgreSQL 16 upgraded to 0002. Alembic reported no schema differences. |
+| PostgreSQL concurrency | Two simultaneous recoveries produced one success. A competing withdrawal and acceptance produced one successful decision. |
+| Mobile | TypeScript and ESLint hook checks passed. Expo exported the web and Android bundles. |
+| Web walkthrough | Chromium passed sign-up, reload, logout, recovery, sharing with simulated location, matching, sending and withdrawing a request. Mock trend results exercised partial sources and hashtags. |
+| Startup | The Dockerfile startup command ran on a custom port and the database readiness probe succeeded outside Docker. |
+| Model | The 1,000-example synthetic training smoke test completed. Synthetic results do not measure real-world accuracy. |
+
+### Before public rollout
+
+Run the Docker build and Compose stack, verify SecureStore and push on a
+physical development build, and check optional [live data sources](docs/API_KEYS.md)
+with the provider credentials configured on the host. The first map lookup
+can still be slow. The cache is shared only within one API process.
+Deploy backend revision 0002 before releasing the updated client. Existing
+sessions continue to work. Older apps only sign out locally.
+
+Location is opt-in. The 20-account threshold for public topics and hashtags
+still applies. Profiling stays limited to consented or synthetic inputs.

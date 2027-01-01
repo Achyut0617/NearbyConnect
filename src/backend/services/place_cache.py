@@ -20,6 +20,8 @@ not tied to any user. Matches the "short-lived in-memory cache" rule.
 import threading
 import time
 from collections import OrderedDict
+from concurrent.futures import Future
+from copy import deepcopy
 from typing import Callable
 
 from services.places_provider import fetch_places_with_backup
@@ -41,6 +43,7 @@ class PlaceCache:
         self._max = max_entries
         self._clock = clock
         self._entries: OrderedDict[tuple, tuple[float, list[dict]]] = OrderedDict()
+        self._pending: dict[tuple, Future[list[dict]]] = {}
         self._lock = threading.Lock()   # FastAPI runs sync routes in threads
 
     def __len__(self) -> int:
@@ -49,6 +52,8 @@ class PlaceCache:
     def clear(self) -> None:
         with self._lock:
             self._entries.clear()
+            # Existing callers can finish, but their work cannot repopulate the cache.
+            self._pending.clear()
 
     def get(self, lat: float, lon: float, radius_m: int) -> list[dict]:
         """Places around (lat, lon), from cache if fresh, else fetched.
@@ -58,23 +63,41 @@ class PlaceCache:
         snap_lat = round(lat, GRID_DECIMALS)
         snap_lon = round(lon, GRID_DECIMALS)
         key = (snap_lat, snap_lon, radius_m)
-        now = self._clock()
 
         with self._lock:
+            now = self._clock()
             hit = self._entries.get(key)
             if hit is not None and now - hit[0] < self._ttl:
                 self._entries.move_to_end(key)
-                return list(hit[1])
+                return deepcopy(hit[1])
+            self._entries.pop(key, None)
 
-        # Fetch outside the lock: it can take a long time.
-        places = self._fetch(snap_lat, snap_lon, radius_m + GRID_MARGIN_M)
+            pending = self._pending.get(key)
+            owner = pending is None
+            if pending is None:
+                pending = self._pending[key] = Future()
 
-        with self._lock:
-            self._entries[key] = (now, list(places))
-            self._entries.move_to_end(key)
-            while len(self._entries) > self._max:
-                self._entries.popitem(last=False)   # drop the oldest
-        return list(places)
+        # Never block a different grid cell while waiting for the provider.
+        if not owner:
+            return deepcopy(pending.result())
+
+        try:
+            places = deepcopy(self._fetch(snap_lat, snap_lon, radius_m + GRID_MARGIN_M))
+            with self._lock:
+                if self._pending.get(key) is pending:
+                    self._entries[key] = (self._clock(), places)
+                    self._entries.move_to_end(key)
+                    while len(self._entries) > self._max:
+                        self._entries.popitem(last=False)
+                    del self._pending[key]
+        except BaseException as exc:
+            with self._lock:
+                if self._pending.get(key) is pending:
+                    del self._pending[key]
+            pending.set_exception(exc)
+            raise
+        pending.set_result(places)
+        return deepcopy(places)
 
 
 # One shared cache for the running server.

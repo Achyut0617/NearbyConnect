@@ -123,5 +123,19 @@
   migrations is "stamped" (told it's already at version 1), not rebuilt,
   so no data is lost.
 
+## January 2027 examples
+
+| Concept | What it means in NearbyConnect |
+| --- | --- |
+| Liveness and readiness | A running API can answer `/health` while `/ready` returns 503 because the database is unavailable. |
+| Credential and identity | The display name is a label. A successful lookup of the login digest identifies the account. |
+| Single-use recovery | One database update checks the expiry, removes the recovery digest and saves the new login digest. Only one caller can consume a code. |
+| Conditional update | Accept and withdraw both require a pending row. The first decision changes it, so a later decision gets 409. |
+| Cache lifetime | A ten-minute lifetime starts when the response arrives. Two searches in the same grid cell can wait for one result. |
+| Distinct posts and accounts | A post found under three keywords counts once. Two different posts from the same author count twice for mentions and once for the author threshold. |
+
+Follow [a sign-up through the app and API](docs/AUTHENTICATION.md) and
+compare it with the assertions in [the session tests](src/backend/tests/test_sessions.py).
+
 ## Still confusing
 - (fill in as we go)

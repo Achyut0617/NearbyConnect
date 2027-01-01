@@ -17,6 +17,10 @@ pipeline. Built step by step; every step is tested.
 - Opt-in people matching **among registered users only** — share location, see
   others with shared interests (rough distance only), send/accept connect
   requests, get push notifications.
+- The People tab can require two shared interests. The sender can withdraw
+  a pending request. Only the recipient can accept or decline.
+- Nearby searches reuse recent results and share a lookup when several
+  requests arrive for the same place and radius.
 
 ### Data pipeline (Phase 4)
 - **Stage A — Place intelligence:** given a place (e.g. "Loni Kalbhor, Pune"),
@@ -32,7 +36,14 @@ pipeline. Built step by step; every step is tested.
 ### Privacy boundaries (enforced in code, see `DECISIONS.md`)
 - No scraping or profiling of specific non-consenting people.
 - Area analytics are aggregate-only (k-author threshold).
-- No raw location history; coordinates never logged; tokens stored hashed.
+- No raw location history; coordinates never logged; login and recovery credentials stored as hashes.
+
+## Accounts
+
+Save a one-use recovery code in Profile before signing out. It expires after
+30 days. [Authentication and recovery](docs/AUTHENTICATION.md) explains
+the client, API, permissions and the separate push notification token.
+See [deployment checks](docs/DEPLOYMENT.md) for running the API on a host.
 
 ## Run it
 
@@ -79,7 +90,7 @@ src/backend/
     place_intel, keywords, trends, sources/   (Stage A+B)
     profiling/            (Stage C: synthetic, features, estimate, model)
   scripts/train_profiling.py
-  tests/                  160+ tests
+  tests/                  219 offline tests
 src/mobile/               Expo app (src/app = screens, src/lib = logic)
 .github/workflows/ci.yml  backend tests + mobile typecheck + docker build
 ```
