@@ -9,7 +9,7 @@ import hashlib
 import secrets
 
 from fastapi import Depends, Header, HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from db import get_db
@@ -47,3 +47,14 @@ def get_optional_user(authorization: str | None = Header(default=None),
                       db: Session = Depends(get_db)) -> User | None:
     """Use in an endpoint where login is optional."""
     return _user_from_header(authorization, db)
+
+
+def update_current_user(db: Session, user: User, **values) -> None:
+    """Only change the session that authorized this request."""
+    result = db.execute(
+        update(User).where(User.id == user.id, User.token_hash == user.token_hash)
+        .values(**values).execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        raise HTTPException(401, "Missing or invalid token", headers={"WWW-Authenticate": "Bearer"})
+    db.commit()

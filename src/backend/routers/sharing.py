@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 
-from auth import get_current_user
+from auth import get_current_user, update_current_user
 from db import get_db
 from models.user import User, as_utc, utcnow
 
@@ -56,6 +56,16 @@ def _status(user: User) -> dict:
     }
 
 
+def _save_location(db: Session, user: User):
+    # Guard an in-flight GPS update against a concurrent sign-out or recovery.
+    values = {key: getattr(user, key) for key in (
+        "last_lat", "last_lon", "share_location", "location_updated_at"
+    )}
+    db.expire(user, list(values))
+    update_current_user(db, user, **values)
+    db.refresh(user)
+
+
 @router.put("/me/location")
 def update_location(body: LocationUpdate, user: User = Depends(get_current_user),
                     db: Session = Depends(get_db)):
@@ -67,8 +77,7 @@ def update_location(body: LocationUpdate, user: User = Depends(get_current_user)
     else:
         # No consent: erase anything stored, ignore any coordinates sent.
         user.clear_location()
-    db.add(user)
-    db.commit()
+    _save_location(db, user)
     return _status(user)
 
 
@@ -81,6 +90,5 @@ def location_status(user: User = Depends(get_current_user)):
 @router.delete("/me/location")
 def stop_sharing(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     user.clear_location()
-    db.add(user)
-    db.commit()
+    _save_location(db, user)
     return _status(user)

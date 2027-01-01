@@ -75,3 +75,34 @@ def test_logout_ends_sharing_and_push_but_preserves_recovery(client, make_user):
         assert not user.share_location
         assert user.last_lat is user.last_lon is user.location_updated_at is user.push_token is None
     assert redeem(client, backup).json()["id"] == uid
+
+
+def test_replacement_and_revocation_are_scoped_to_one_account(client, make_user):
+    _, first = make_user("A")
+    other_id, other = make_user("B")
+    other_code = issue(client, other)["code"]
+    old = issue(client, first)["code"]
+    replacement = issue(client, first)["code"]
+    assert redeem(client, old).status_code == 400
+    assert client.delete("/me/recovery-code", headers=first).status_code == 204
+    assert redeem(client, replacement).status_code == 400
+    assert redeem(client, other_code).json()["id"] == other_id
+
+
+def test_delayed_device_updates_cannot_restore_sharing_after_logout(client, make_user):
+    import pytest
+    from fastapi import HTTPException
+
+    from auth import update_current_user
+
+    uid, headers = make_user()
+    with SessionLocal() as db:
+        before_sign_out = db.get(User, uid)
+        db.expunge(before_sign_out)
+    assert client.delete("/me/session", headers=headers).status_code == 204
+    with SessionLocal() as db:
+        with pytest.raises(HTTPException) as error:
+            update_current_user(db, before_sign_out, share_location=True, push_token="old")
+        assert error.value.status_code == 401
+        assert not db.get(User, uid).share_location
+        assert db.get(User, uid).push_token is None
