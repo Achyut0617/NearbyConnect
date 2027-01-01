@@ -24,8 +24,9 @@ export default function FeedScreen() {
   const { token, me } = useSession();
   const [permission, setPermission] = useState<PermissionState | null>(null);
   const [radius, setRadius] = useState(1000);
-  const [places, setPlaces] = useState<Place[]>([]);
-  const [interestsUsed, setInterestsUsed] = useState<string[]>([]);
+  const [last, setLast] = useState<{ key: string; places: Place[]; interests: string[] } | null>(null);
+  const searchKey = JSON.stringify([me?.id, radius, me?.interests ?? []]);
+  const current = last?.key === searchKey ? last : null;
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -40,8 +41,7 @@ export default function FeedScreen() {
       const { lat, lon } = await getCurrentCoords(); // kept in memory only
       const result = await api.nearby(token, lat, lon, radius);
       if (myId !== requestId.current) return;
-      setPlaces(result.places);
-      setInterestsUsed(result.interests_used);
+      setLast({ key: searchKey, places: result.places, interests: result.interests_used });
       setStatus('done');
     } catch (e) {
       if (myId !== requestId.current) return;
@@ -54,7 +54,7 @@ export default function FeedScreen() {
         setError("Couldn't get your location. Check that location is turned on.");
       }
     }
-  }, [token, radius]);
+  }, [token, radius, searchKey]);
 
   // Check permission once when the screen opens.
   useEffect(() => {
@@ -62,10 +62,9 @@ export default function FeedScreen() {
   }, []);
 
   // Load when permission is granted, the radius changes, or interests change.
-  const interestsKey = (me?.interests ?? []).join(',');
   useEffect(() => {
     if (permission === 'granted') load();
-  }, [permission, load, interestsKey]);
+  }, [permission, load]);
 
   async function onRefresh() {
     setRefreshing(true);
@@ -104,13 +103,13 @@ export default function FeedScreen() {
     <FlatList
       style={{ backgroundColor: colors.bg }}
       contentContainerStyle={styles.list}
-      data={status === 'error' ? [] : places}
+      data={current?.places ?? []}
       keyExtractor={(p) => p.osm_id}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       ListHeaderComponent={
         <View style={{ gap: space.md }}>
           <RadiusPicker options={RADII} value={radius} onChange={setRadius} />
-          {status === 'done' && interestsUsed.length === 0 && (
+          {status === 'done' && current?.interests.length === 0 && (
             <Muted>Tip: add interests in the Profile tab to get better suggestions.</Muted>
           )}
           {status === 'loading' && !refreshing && (
@@ -123,6 +122,9 @@ export default function FeedScreen() {
             <Card>
               <Text style={[styles.cardTitle, { color: colors.danger }]}>Couldn't load places</Text>
               <Muted>{error}</Muted>
+              {!!current?.places.length && (
+                <Muted>Showing your last results for these settings. Distances may have changed.</Muted>
+              )}
               <Button title="Try again" kind="secondary" onPress={load} />
             </Card>
           )}
