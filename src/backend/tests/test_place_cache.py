@@ -190,3 +190,36 @@ def test_simultaneous_requests_share_results_or_errors(monkeypatch, fail):
     assert calls == [1, 5]
     assert cache.get(1, 2, 300) == [{"lat": 1}]
     assert len(calls) == (3 if fail else 2)
+
+
+def test_clear_while_fetching_does_not_restore_old_places():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    entered, finish = Event(), Event()
+
+    def fetch(*args):
+        if entered.is_set():
+            return [{"name": "fresh"}]
+        entered.set()
+        assert finish.wait(3)
+        return [{"name": "old"}]
+
+    cache = PlaceCache(fetch)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        old = pool.submit(cache.get, 1, 2, 300)
+        assert entered.wait(3)
+        cache.clear()
+        assert cache.get(1, 2, 300)[0]["name"] == "fresh"
+        finish.set()
+        assert old.result(timeout=3)[0]["name"] == "old"
+    assert cache.get(1, 2, 300)[0]["name"] == "fresh"
+
+
+def test_nested_tags_cannot_be_changed_by_other_callers():
+    original = [{"tags": {"name": "Cafe"}}]
+    cache = PlaceCache(lambda *args: original)
+    first = cache.get(1, 2, 300)
+    first[0]["tags"]["name"] = "changed"
+    original[0]["tags"].clear()
+    assert cache.get(1, 2, 300)[0]["tags"]["name"] == "Cafe"

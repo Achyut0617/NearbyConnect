@@ -21,6 +21,7 @@ import threading
 import time
 from collections import OrderedDict
 from concurrent.futures import Future
+from copy import deepcopy
 from typing import Callable
 
 from services.places_provider import fetch_places_with_backup
@@ -51,6 +52,8 @@ class PlaceCache:
     def clear(self) -> None:
         with self._lock:
             self._entries.clear()
+            # Existing callers can finish, but their work cannot repopulate the cache.
+            self._pending.clear()
 
     def get(self, lat: float, lon: float, radius_m: int) -> list[dict]:
         """Places around (lat, lon), from cache if fresh, else fetched.
@@ -66,7 +69,7 @@ class PlaceCache:
             hit = self._entries.get(key)
             if hit is not None and now - hit[0] < self._ttl:
                 self._entries.move_to_end(key)
-                return list(hit[1])
+                return deepcopy(hit[1])
             self._entries.pop(key, None)
 
             pending = self._pending.get(key)
@@ -76,23 +79,25 @@ class PlaceCache:
 
         # Never block a different grid cell while waiting for the provider.
         if not owner:
-            return list(pending.result())
+            return deepcopy(pending.result())
 
         try:
-            places = self._fetch(snap_lat, snap_lon, radius_m + GRID_MARGIN_M)
+            places = deepcopy(self._fetch(snap_lat, snap_lon, radius_m + GRID_MARGIN_M))
             with self._lock:
-                self._entries[key] = (self._clock(), list(places))
-                self._entries.move_to_end(key)
-                while len(self._entries) > self._max:
-                    self._entries.popitem(last=False)
-                self._pending.pop(key, None)
-            pending.set_result(places)
-            return list(places)
+                if self._pending.get(key) is pending:
+                    self._entries[key] = (self._clock(), places)
+                    self._entries.move_to_end(key)
+                    while len(self._entries) > self._max:
+                        self._entries.popitem(last=False)
+                    del self._pending[key]
         except BaseException as exc:
             with self._lock:
-                self._pending.pop(key, None)
+                if self._pending.get(key) is pending:
+                    del self._pending[key]
             pending.set_exception(exc)
             raise
+        pending.set_result(places)
+        return deepcopy(places)
 
 
 # One shared cache for the running server.
