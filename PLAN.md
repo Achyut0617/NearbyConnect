@@ -280,7 +280,7 @@ Maharashtra, then widen. Build in the order Stage A -> B -> C.
 ## January 2027 release plan
 
 Owner for steps 28–32 is @Achyut0617. Review the feature branch before deploying.
-The numbered changes below group the 30 commits by the behavior they deliver.
+The table groups the 30 planned commits and one follow-up test by feature.
 
 | Step | Issue | Commits | Acceptance check |
 | --- | --- | --- | --- |
@@ -290,6 +290,7 @@ The numbered changes below group the 30 commits by the behavior they deliver.
 | 31 | [People and requests](https://github.com/Achyut0617/NearbyConnect/issues/5) | 21–25 | Show recent opt-in matches. Senders can withdraw a pending request and only recipients can answer. |
 | 32 | [Area insights](https://github.com/Achyut0617/NearbyConnect/issues/6) | 26–29 | Normalize queries, count repeated results once and explain partial sources. |
 | Review | All five issues | 30 | Run backend tests, migration checks and the mobile typecheck. Record remaining device and hosting checks. |
+| Recovery check | [Account lifecycle](https://github.com/Achyut0617/NearbyConnect/issues/3) | 31 | Recover without signing out. Verify the old phone stops sharing and receiving notifications while the new session still receives requests. |
 
 A hosting target and a deployment window are still open decisions for step 28.
 
@@ -315,7 +316,7 @@ step 28. The public service has not been deployed.
 
 | Check | Result |
 | --- | --- |
-| Backend on Python 3.12 | 218 passed, one live Overpass test excluded by the default settings. One Starlette dependency deprecation warning. |
+| Backend on Python 3.12 | 219 passed, one live Overpass test excluded by the default settings. One Starlette dependency deprecation warning. |
 | Database | SQLite and PostgreSQL 16 upgraded to 0002. Alembic reported no schema differences. |
 | PostgreSQL concurrency | Two simultaneous recoveries produced one success. A competing withdrawal and acceptance produced one successful decision. |
 | Mobile | TypeScript and ESLint hook checks passed. Expo exported the web and Android bundles. |

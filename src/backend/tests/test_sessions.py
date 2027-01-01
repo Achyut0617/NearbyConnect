@@ -47,6 +47,34 @@ def test_recovery_consumes_code_and_replaces_login(client, make_user):
     assert client.get("/me", headers=current).json()["interests"] == ["music"]
 
 
+def test_recovery_without_logout_clears_previous_device_data(client, make_user, sent_pushes):
+    """A lost phone may still be sharing and registered for notifications."""
+    uid, phone = make_user("A")
+    _, sender = make_user("B")
+    location = {"consent": True, "lat": 1.0, "lon": 2.0}
+    assert client.put("/me/location", json=location, headers=phone).json()["fresh"]
+    device = {"token": "ExpoPushToken[previousDevice]"}
+    assert client.put("/me/push-token", json=device, headers=phone).json()["notifications"]
+    code = issue(client, phone)["code"]
+
+    recovered = redeem(client, code)
+    assert recovered.status_code == 200
+    current = {"Authorization": "Bearer " + recovered.json()["token"]}
+    assert client.get("/me/location", headers=current).json() == {
+        "sharing": False, "fresh": False, "updated_at": None,
+    }
+    with SessionLocal() as db:
+        user = db.get(User, uid)
+        assert user.last_lat is None and user.last_lon is None
+        assert user.push_token is None
+
+    request = client.post("/connect-requests", json={"to_user_id": uid}, headers=sender)
+    assert request.status_code == 201
+    assert sent_pushes == []
+    inbox = client.get("/connect-requests", headers=current).json()["incoming"]
+    assert [item["id"] for item in inbox] == [request.json()["id"]]
+
+
 def test_expired_code_leaves_active_session_unchanged(client, make_user):
     uid, headers = make_user()
     code = issue(client, headers)["code"]
