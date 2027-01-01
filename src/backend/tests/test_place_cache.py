@@ -149,3 +149,44 @@ def test_slow_fetch_gets_its_full_lifetime_after_completion():
     clock.now += 1
     cache.get(1, 2, 300)
     assert len(calls) == 2
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_simultaneous_requests_share_results_or_errors(monkeypatch, fail):
+    from concurrent.futures import Future, ThreadPoolExecutor
+    from threading import Event
+
+    entered, waiting = Event(), Event()
+    calls = []
+
+    class ObservedFuture(Future):
+        def result(self, timeout=None):
+            waiting.set()
+            return super().result(timeout=3)
+
+    monkeypatch.setattr("services.place_cache.Future", ObservedFuture)
+
+    def provider(lat, lon, radius):
+        calls.append(lat)
+        if lat == 1 and calls.count(1) == 1:
+            entered.set()
+            assert waiting.wait(3)
+            if fail:
+                raise OverpassUnavailable("busy")
+        return [{"lat": lat}]
+
+    cache = PlaceCache(provider)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(cache.get, 1, 2, 300)
+        assert entered.wait(3)
+        assert cache.get(5, 2, 300) == [{"lat": 5}]
+        second = pool.submit(cache.get, 1, 2, 300)
+        for future in (first, second):
+            if fail:
+                with pytest.raises(OverpassUnavailable):
+                    future.result(timeout=3)
+            else:
+                assert future.result(timeout=3) == [{"lat": 1}]
+    assert calls == [1, 5]
+    assert cache.get(1, 2, 300) == [{"lat": 1}]
+    assert len(calls) == (3 if fail else 2)
