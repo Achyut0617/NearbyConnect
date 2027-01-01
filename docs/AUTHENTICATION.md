@@ -34,12 +34,16 @@ sequenceDiagram
     participant API as FastAPI
     participant DB as Users
     App->>API: GET /me with bearer token
-    API->>DB: Look up SHA-256 digest
-    alt Matching user
-        DB-->>API: User row
-        API-->>App: 200 with name, ID and interests
-    else Missing or invalid login
+    alt Missing or empty bearer token
         API-->>App: 401 with Bearer challenge
+    else Token present
+        API->>DB: Look up SHA-256 digest
+        DB-->>API: Matching user or no match
+        alt Matching user
+            API-->>App: 200 with name, ID and interests
+        else Unknown token
+            API-->>App: 401 with Bearer challenge
+        end
     end
 ```
 

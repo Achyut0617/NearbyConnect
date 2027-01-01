@@ -17,6 +17,10 @@ pipeline. Built step by step; every step is tested.
 - Opt-in people matching **among registered users only** — share location, see
   others with shared interests (rough distance only), send/accept connect
   requests, get push notifications.
+- The People tab can require two shared interests. The sender can withdraw
+  a pending request. Only the recipient can accept or decline.
+- Nearby searches reuse recent results and share a lookup when several
+  requests arrive for the same place and radius.
 
 ### Data pipeline (Phase 4)
 - **Stage A — Place intelligence:** given a place (e.g. "Loni Kalbhor, Pune"),
@@ -86,7 +90,7 @@ src/backend/
     place_intel, keywords, trends, sources/   (Stage A+B)
     profiling/            (Stage C: synthetic, features, estimate, model)
   scripts/train_profiling.py
-  tests/                  160+ tests
+  tests/                  218 offline tests
 src/mobile/               Expo app (src/app = screens, src/lib = logic)
 .github/workflows/ci.yml  backend tests + mobile typecheck + docker build
 ```

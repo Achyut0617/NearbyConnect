@@ -1,8 +1,8 @@
-"""Very simple token login.
+"""NearbyConnect bearer authentication.
 
-On sign-up the server creates a random secret token and gives it to the app
-ONCE. The app sends it on every request:  Authorization: Bearer <token>
-We only store a SHA-256 hash of it, so a leaked database doesn't leak tokens.
+Sign-up and recovery return a raw login token once. Authenticated calls send
+it in the Authorization header. Only its SHA-256 digest is stored in users.
+Session rotation and recovery live in routers/sessions.py.
 """
 
 import hashlib
