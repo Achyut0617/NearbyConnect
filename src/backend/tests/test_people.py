@@ -129,3 +129,22 @@ def test_rough_distance():
     assert rough_distance(100) == 100
     assert rough_distance(101) == 200
     assert rough_distance(340) == 400
+
+
+def test_incomplete_locations_never_reach_matcher(client, make_user, monkeypatch):
+    _, me = make_user("Me", ["ai"])
+    share(client, me, HOME)
+    uid, other = make_user("Other", ["ai"])
+    share(client, other, CLOSE)
+    with SessionLocal() as db:
+        db.get(User, uid).last_lon = None
+        db.commit()
+    seen = []
+
+    def capture(user, candidates, radius):
+        seen.extend(candidates)
+        return []
+
+    monkeypatch.setattr("routers.people.find_matches", capture)
+    assert nearby(client, me).status_code == 200
+    assert seen == []

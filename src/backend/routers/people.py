@@ -6,8 +6,8 @@ from sqlalchemy.orm import Session
 
 from auth import get_current_user
 from db import get_db
-from models.user import User
-from routers.sharing import is_fresh
+from models.user import User, utcnow
+from routers.sharing import LOCATION_MAX_AGE, is_fresh
 from services.matching import find_matches
 
 router = APIRouter()
@@ -26,10 +26,14 @@ def nearby_users(radius_m: int = Query(2000, gt=0, le=MAX_PEOPLE_RADIUS_M),
             detail="Turn on location sharing (with a recent location) to see nearby people.",
         )
 
-    # v1: check every sharing user in Python. Fine for a small app; for many
-    # users, move the distance filter into the database (e.g. PostGIS).
+    # Keep the exact distance and interest checks in the matcher, but do
+    # not load stale or incomplete locations into the request.
     candidates = db.scalars(
-        select(User).where(User.share_location.is_(True), User.id != me.id)
+        select(User).where(
+            User.share_location.is_(True), User.id != me.id,
+            User.location_updated_at >= utcnow() - LOCATION_MAX_AGE,
+            User.last_lat.is_not(None), User.last_lon.is_not(None),
+        )
     ).all()
     matches = find_matches(me, list(candidates), radius_m)
     return {"radius_m": radius_m, "count": len(matches), "users": matches}
