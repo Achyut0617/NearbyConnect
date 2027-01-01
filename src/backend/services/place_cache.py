@@ -58,19 +58,20 @@ class PlaceCache:
         snap_lat = round(lat, GRID_DECIMALS)
         snap_lon = round(lon, GRID_DECIMALS)
         key = (snap_lat, snap_lon, radius_m)
-        now = self._clock()
 
         with self._lock:
+            now = self._clock()
             hit = self._entries.get(key)
             if hit is not None and now - hit[0] < self._ttl:
                 self._entries.move_to_end(key)
                 return list(hit[1])
+            self._entries.pop(key, None)
 
         # Fetch outside the lock: it can take a long time.
         places = self._fetch(snap_lat, snap_lon, radius_m + GRID_MARGIN_M)
 
         with self._lock:
-            self._entries[key] = (now, list(places))
+            self._entries[key] = (self._clock(), list(places))
             self._entries.move_to_end(key)
             while len(self._entries) > self._max:
                 self._entries.popitem(last=False)   # drop the oldest

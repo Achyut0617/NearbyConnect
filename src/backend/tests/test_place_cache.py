@@ -130,3 +130,22 @@ def test_shared_cache_uses_the_backup_provider():
     from services.place_cache import place_cache
     from services.places_provider import fetch_places_with_backup
     assert place_cache._fetch is fetch_places_with_backup
+
+
+def test_slow_fetch_gets_its_full_lifetime_after_completion():
+    clock = FakeClock()
+    calls = []
+
+    def slow(*args):
+        calls.append(args)
+        clock.now += 60
+        return []
+
+    cache = PlaceCache(slow, ttl_seconds=60, clock=clock)
+    cache.get(1, 2, 300)
+    clock.now += 59
+    cache.get(1, 2, 300)
+    assert len(calls) == 1
+    clock.now += 1
+    cache.get(1, 2, 300)
+    assert len(calls) == 2
