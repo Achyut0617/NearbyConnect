@@ -118,3 +118,17 @@ def test_source_post_references_are_private_and_namespaced():
     assert reddit_post.post_ref != video.post_ref
     assert item_id not in reddit_post.post_ref
     assert video.post_ref not in repr(video)
+
+
+def test_overlapping_keyword_results_count_once_per_post():
+    a = Post("reddit", "love cricket", "ref-a", ["#pune"], post_ref="item-a")
+    b = Post("reddit", "love cricket", "ref-a", ["#pune"], post_ref="item-b")
+    c = Post("youtube", "love cricket", "ref-c", ["#pune"], post_ref="item-c")
+    result = aggregate("Pune", [a, a, b, c, c], ["reddit", "youtube"], min_authors=2)
+    assert result.total_posts == 3
+    assert result.sentiment["positive"] == 3
+    assert result.hashtags[0].mentions == 3
+    cricket = next(t for t in result.topics if t.term == "cricket")
+    assert (cricket.distinct_authors, cricket.mentions) == (2, 3)
+    assert "item-a" not in str(result.to_dict())
+    assert not aggregate("Pune", [a] * 40, ["reddit"]).topics

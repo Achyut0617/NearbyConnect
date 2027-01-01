@@ -51,6 +51,7 @@ def test_area_trends_aggregates_and_hides_identities(client, make_user, patch_lo
 
     body = client.get("/area-trends", params={"place": "Loni Kalbhor"}, headers=h).json()
     assert body["trends"]["sources_used"] == ["reddit"]
+    assert body["trends"]["total_posts"] == 25  # same posts across keywords
     assert any(t["term"] == "cricket" for t in body["trends"]["topics"])
     assert body["sources_skipped"]["youtube"]
     # No author ref should appear anywhere.
