@@ -26,6 +26,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def protect_private_responses(request, call_next):
+    response = await call_next(request)
+    if "authorization" in request.headers or request.method != "GET" or response.status_code == 401:
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 app.include_router(location.router)
 app.include_router(profile.router)
 app.include_router(sharing.router)

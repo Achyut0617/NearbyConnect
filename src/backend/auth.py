@@ -38,7 +38,8 @@ def get_current_user(authorization: str | None = Header(default=None),
     """Use in an endpoint to REQUIRE a logged-in user (401 otherwise)."""
     user = _user_from_header(authorization, db)
     if user is None:
-        raise HTTPException(status_code=401, detail="Missing or invalid token")
+        raise HTTPException(status_code=401, detail="Missing or invalid token",
+                            headers={"WWW-Authenticate": "Bearer"})
     return user
 
 

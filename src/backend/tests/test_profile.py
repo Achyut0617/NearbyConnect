@@ -74,3 +74,13 @@ def test_get_me(client, make_user):
     uid, headers = make_user("Alice", ["ai"])
     assert client.get("/me", headers=headers).json() == {
         "id": uid, "display_name": "Alice", "interests": ["ai"]}
+
+
+def test_private_responses_are_not_cacheable(client, make_user):
+    signup = client.post("/users", json={"display_name": "A"})
+    assert signup.headers["cache-control"] == "no-store"
+    _, headers = make_user()
+    assert client.get("/me", headers=headers).headers["cache-control"] == "no-store"
+    missing = client.get("/me")
+    assert missing.headers["www-authenticate"] == "Bearer"
+    assert missing.headers["cache-control"] == "no-store"
