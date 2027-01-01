@@ -21,7 +21,8 @@ app = FastAPI(title="NearbyConnect API", lifespan=lifespan)
 # For production, set CORS_ORIGINS to your real web address(es), comma separated.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv("CORS_ORIGINS", "*").split(","),
+    allow_origins=[origin.strip() for origin in os.getenv("CORS_ORIGINS", "*").split(",")
+                   if origin.strip()],
     allow_methods=["*"],
     allow_headers=["*"],
 )

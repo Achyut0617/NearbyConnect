@@ -22,4 +22,5 @@ EXPOSE 8000
 
 # DATABASE_URL, REDDIT_*, YOUTUBE_API_KEY, GEOAPIFY_API_KEY, CORS_ORIGINS come from
 # the environment. Database tables are created/upgraded by Alembic at startup.
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+ENV UVICORN_HOST=0.0.0.0
+CMD ["sh", "-c", "exec uvicorn main:app --port \"${PORT:-8000}\""]
