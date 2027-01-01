@@ -31,3 +31,11 @@ version 0001 and kept as it is, with all its data.
 | `alembic history` | list every migration |
 | `alembic downgrade -1` | undo the last migration |
 | `alembic upgrade head --sql` | print the SQL without running it |
+
+## Revision 0002
+
+This revision adds an optional recovery code digest, a unique index and a
+UTC expiry to each user. Existing login hashes stay in place. An adopted
+legacy database starts at 0001 and upgrades to the latest revision on startup.
+Downgrading to 0001 discards outstanding recovery codes. Back up the database
+and check client compatibility first.
