@@ -156,9 +156,9 @@ export const api = {
   stopSharing: (token: string) =>
     request<SharingStatus>('/me/location', { method: 'DELETE', token }),
 
-  nearbyUsers: (token: string, radius_m: number) =>
+  nearbyUsers: (token: string, radius_m: number, minShared = 1) =>
     request<{ radius_m: number; count: number; users: NearbyUser[] }>(
-      `/me/nearby-users?radius_m=${radius_m}`,
+      `/me/nearby-users?radius_m=${radius_m}&min_shared=${minShared}`,
       { token },
     ),
 
