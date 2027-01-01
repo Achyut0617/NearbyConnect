@@ -277,6 +277,23 @@ Maharashtra, then widen. Build in the order Stage A -> B -> C.
       (193 total).
 - [ ] 28. Deploy the backend online so the app works away from home Wi-Fi.
 
+## January 2027 release plan
+
+Owner for steps 28–32 is @Achyut0617. Review the feature branch before deploying.
+The numbered changes below group the 30 commits by the behavior they deliver.
+
+| Step | Issue | Commits | Acceptance check |
+| --- | --- | --- | --- |
+| 28 | [Deployment readiness](https://github.com/Achyut0617/NearbyConnect/issues/2) | 1–3 | Check the database separately from process health. Document the hosting steps. |
+| 29 | [Account lifecycle](https://github.com/Achyut0617/NearbyConnect/issues/3) | 4–16 | Existing clients can sign up. A user with a saved recovery code can return after sign-out. The previous login stops working. |
+| 30 | [Nearby places](https://github.com/Achyut0617/NearbyConnect/issues/4) | 17–20 | Simultaneous lookups share work. The feed handles an unavailable provider. |
+| 31 | [People and requests](https://github.com/Achyut0617/NearbyConnect/issues/5) | 21–25 | Show recent opt-in matches. Senders can withdraw a pending request and only recipients can answer. |
+| 32 | [Area insights](https://github.com/Achyut0617/NearbyConnect/issues/6) | 26–29 | Normalize queries, count repeated results once and explain partial sources. |
+| Review | All five issues | 30 | Run backend tests, migration checks and the mobile typecheck. Record remaining device and hosting checks. |
+
+Do not move live data or publish a server as part of these changes. A hosting
+target and a deployment window are still open decisions for step 28.
+
 ## Explicitly deferred / out of scope for now
 - Scraping individual people's social profiles — not building this, ever.
 - Automated follow/connect on LinkedIn/Instagram/X — ToS violation, skip.
