@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from db import migrate_database
-from routers import area, connect, location, people, profile, profiling, push_tokens, sharing
+from routers import area, connect, location, people, profile, profiling, push_tokens, sessions, sharing
 
 
 @asynccontextmanager
@@ -38,6 +38,7 @@ async def protect_private_responses(request, call_next):
 
 app.include_router(location.router)
 app.include_router(profile.router)
+app.include_router(sessions.router)
 app.include_router(sharing.router)
 app.include_router(people.router)
 app.include_router(connect.router)
