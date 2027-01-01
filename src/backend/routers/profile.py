@@ -28,7 +28,17 @@ def normalize_interests(tags: list[str]) -> list[str]:
     return out
 
 
-class SignupRequest(BaseModel):
+class InterestsBody(BaseModel):
+    interests: list[str] = Field(..., max_length=MAX_INTERESTS)
+
+    @field_validator("interests")
+    @classmethod
+    def clean(cls, v: list[str]) -> list[str]:
+        return normalize_interests(v)
+
+
+class SignupRequest(InterestsBody):
+    interests: list[str] = Field(default_factory=list, max_length=MAX_INTERESTS)
     display_name: str = Field(..., min_length=1, max_length=50)
 
     @field_validator("display_name")
@@ -40,20 +50,12 @@ class SignupRequest(BaseModel):
         return v
 
 
-class InterestsBody(BaseModel):
-    interests: list[str] = Field(..., max_length=MAX_INTERESTS)
-
-    @field_validator("interests")
-    @classmethod
-    def clean(cls, v: list[str]) -> list[str]:
-        return normalize_interests(v)
-
-
 @router.post("/users", status_code=201)
 def sign_up(body: SignupRequest, db: Session = Depends(get_db)):
     """Create a user. The token is returned ONCE: the app must save it."""
     token = new_token()
-    user = User(display_name=body.display_name, token_hash=hash_token(token), interests=[])
+    user = User(display_name=body.display_name, token_hash=hash_token(token),
+                interests=body.interests)
     db.add(user)
     db.commit()
     return {"id": user.id, "display_name": user.display_name, "token": token}
