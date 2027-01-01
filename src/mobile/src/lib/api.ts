@@ -112,6 +112,8 @@ export const api = {
       body: { display_name, interests },
     }),
 
+  signOut: (token: string) => request<void>('/me/session', { method: 'DELETE', token }),
+
   issueRecoveryCode: (token: string) =>
     request<{ code: string; expires_at: string }>('/me/recovery-code', { method: 'POST', token }),
 

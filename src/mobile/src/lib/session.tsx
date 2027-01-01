@@ -2,7 +2,6 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 
 import { api, ApiError, Me } from './api';
-import { disablePush } from './push';
 import { clearToken, loadToken, saveToken } from './storage';
 
 type SessionValue = {
@@ -53,7 +52,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [loadMe]);
 
   const signOut = useCallback(async () => {
-    if (token) await disablePush(token); // stop notifications to this phone
+    if (token) {
+      try {
+        await api.signOut(token);
+      } catch (e) {
+        // A revoked session is already signed out. Keep other failures retriable.
+        if (!(e instanceof ApiError && e.status === 401)) throw e;
+      }
+    }
     await clearToken();
     setToken(null);
     setMe(null);

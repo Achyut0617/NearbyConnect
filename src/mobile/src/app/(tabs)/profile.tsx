@@ -64,17 +64,20 @@ export default function ProfileScreen() {
     }
   }
 
-  function confirmSignOut() {
-    const doIt = () => void signOut();
-    if (Platform.OS === 'web') return doIt();
-    Alert.alert(
-      'Sign out?',
-      'Your account is tied to this device. Without the saved token you cannot sign back in to it.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Sign out', style: 'destructive', onPress: doIt },
-      ],
-    );
+  const [confirming, setConfirming] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+
+  async function leave() {
+    setLeaving(true);
+    setLogoutError(null);
+    try {
+      await signOut();
+    } catch {
+      setLogoutError('Sign-out could not be confirmed. Check your connection and try again.');
+    } finally {
+      setLeaving(false);
+    }
   }
 
   return (
@@ -141,7 +144,21 @@ export default function ProfileScreen() {
       </Card>
 
       {token && <RecoveryCard token={token} />}
-      <Button title="Sign out" kind="danger" onPress={confirmSignOut} />
+      {confirming ? (
+        <Card>
+          <Text style={styles.cardTitle}>Sign out of this account?</Text>
+          <Muted>
+            This stops sharing and notifications. You can only return with a valid recovery code
+            you saved before signing out.
+          </Muted>
+          <ErrorText message={logoutError} />
+          <Button title="Confirm sign out" kind="danger" loading={leaving} onPress={leave} />
+          <Button title="Stay signed in" kind="secondary" disabled={leaving}
+            onPress={() => { setConfirming(false); setLogoutError(null); }} />
+        </Card>
+      ) : (
+        <Button title="Sign out" kind="danger" onPress={() => setConfirming(true)} />
+      )}
     </ScrollView>
   );
 }
