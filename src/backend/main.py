@@ -39,3 +39,21 @@ app.include_router(profiling.router)
 def health():
     """Simple check that the server is alive. No logic yet."""
     return {"status": "ok"}
+
+
+@app.get("/ready")
+def ready():
+    """Only route traffic once the database and the users table are available."""
+    from fastapi.responses import JSONResponse
+    from sqlalchemy import select
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from db import SessionLocal
+    from models.user import User
+
+    try:
+        with SessionLocal() as db:
+            db.execute(select(User.id).limit(1)).first()
+    except SQLAlchemyError:
+        return JSONResponse({"status": "unavailable"}, status_code=503)
+    return {"status": "ready"}
