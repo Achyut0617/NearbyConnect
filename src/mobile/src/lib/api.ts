@@ -99,7 +99,7 @@ export type ConnectRequest = {
   id: number;
   from_user: UserRef;
   to_user: UserRef;
-  status: 'pending' | 'accepted' | 'declined';
+  status: 'pending' | 'accepted' | 'declined' | 'withdrawn';
   created_at: string | null;
   responded_at: string | null;
 };
@@ -167,6 +167,9 @@ export const api = {
 
   listRequests: (token: string) =>
     request<{ incoming: ConnectRequest[]; outgoing: ConnectRequest[] }>('/connect-requests', { token }),
+
+  withdraw: (token: string, id: number) =>
+    request<ConnectRequest>(`/connect-requests/${id}/withdraw`, { method: 'POST', token }),
 
   accept: (token: string, id: number) =>
     request<ConnectRequest>(`/connect-requests/${id}/accept`, { method: 'POST', token }),
