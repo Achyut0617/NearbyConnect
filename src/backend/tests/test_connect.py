@@ -113,3 +113,35 @@ def test_unknown_request_id(client, make_user):
 def test_requires_login(client):
     assert client.post("/connect-requests", json={"to_user_id": 1}).status_code == 401
     assert client.get("/connections").status_code == 401
+
+
+def test_sender_can_withdraw_only_pending_requests(client, make_user):
+    _, sender = make_user("A")
+    uid, recipient = make_user("B")
+    _, outsider = make_user("C")
+    request_id = send(client, sender, uid).json()["id"]
+    path = f"/connect-requests/{request_id}"
+    assert client.post(path + "/withdraw").status_code == 401
+    assert client.post(path + "/withdraw", headers=outsider).status_code == 404
+    assert client.post(path + "/withdraw", headers=recipient).status_code == 403
+    result = client.post(path + "/withdraw", headers=sender)
+    assert result.json()["status"] == "withdrawn"
+    assert result.json()["responded_at"]
+    assert client.post(path + "/accept", headers=recipient).status_code == 409
+    assert client.post(path + "/withdraw", headers=sender).status_code == 409
+    for headers in (sender, recipient):
+        assert client.get("/connect-requests", headers=headers).json() == {
+            "incoming": [], "outgoing": []
+        }
+        assert client.get("/connections", headers=headers).json()["connections"] == []
+
+
+def test_withdrawal_cannot_reverse_a_response(client, make_user):
+    _, sender = make_user()
+    for action in ("decline", "accept"):
+        uid, recipient = make_user()
+        request_id = send(client, sender, uid).json()["id"]
+        path = f"/connect-requests/{request_id}"
+        assert client.post(path + "/" + action, headers=recipient).status_code == 200
+        assert client.post(path + "/withdraw", headers=sender).status_code == 409
+        assert send(client, sender, uid).status_code == 409
