@@ -104,3 +104,17 @@ def test_sentiment_mood():
     pos = [Post("reddit", "great amazing love", hash_author("reddit", f"u{i}")) for i in range(5)]
     out = aggregate("Pune", pos, ["reddit"], min_authors=1)
     assert out.sentiment["mood"] == "mostly positive"
+
+
+def test_source_post_references_are_private_and_namespaced():
+    item_id = "item-42"
+    reddit_post = reddit.parse({"data": {"children": [
+        {"data": {"id": item_id, "title": "Pune", "author": "a"}}
+    ]}})[0]
+    video = youtube.parse({"items": [
+        {"id": {"videoId": item_id}, "snippet": {"title": "Pune", "channelId": "b"}}
+    ]})[0]
+    assert reddit_post.post_ref and video.post_ref
+    assert reddit_post.post_ref != video.post_ref
+    assert item_id not in reddit_post.post_ref
+    assert video.post_ref not in repr(video)

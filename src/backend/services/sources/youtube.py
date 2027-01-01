@@ -13,7 +13,7 @@ import os
 
 import httpx
 
-from services.sources.base import Post, SourceUnavailable, extract_hashtags, hash_author
+from services.sources.base import Post, SourceUnavailable, extract_hashtags, hash_author, post_reference
 
 SEARCH_URL = "https://www.googleapis.com/youtube/v3/search"
 USER_AGENT = "NearbyConnect/0.1 (educational project)"
@@ -63,6 +63,7 @@ def parse(data: dict) -> list[Post]:
         posts.append(Post(
             source="youtube",
             text=text,
+            post_ref=post_reference("youtube", (item.get("id") or {}).get("videoId")),
             author_ref=hash_author("youtube", snippet.get("channelId", "") or "unknown"),
             hashtags=extract_hashtags(text),
             created_utc=None,

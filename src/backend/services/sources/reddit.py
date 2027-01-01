@@ -13,7 +13,7 @@ import os
 
 import httpx
 
-from services.sources.base import Post, SourceUnavailable, extract_hashtags, hash_author
+from services.sources.base import Post, SourceUnavailable, extract_hashtags, hash_author, post_reference
 
 TOKEN_URL = "https://www.reddit.com/api/v1/access_token"
 SEARCH_URL = "https://oauth.reddit.com/search"
@@ -75,6 +75,7 @@ def parse(data: dict) -> list[Post]:
         posts.append(Post(
             source="reddit",
             text=text,
+            post_ref=post_reference("reddit", d.get("id")),
             author_ref=hash_author("reddit", d.get("author", "") or "unknown"),
             hashtags=extract_hashtags(text),
             created_utc=d.get("created_utc"),
