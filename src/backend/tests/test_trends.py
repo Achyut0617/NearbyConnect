@@ -149,3 +149,9 @@ def test_youtube_invalid_response_is_a_skippable_source(monkeypatch, response):
     with httpx.Client(transport=httpx.MockTransport(lambda r: response)) as client:
         with pytest.raises(SourceUnavailable, match="YouTube search"):
             youtube.search("pune", client=client)
+
+
+def test_sentiment_requires_distinct_author_threshold():
+    posts = [Post("reddit", "love cricket", "same-account", post_ref=str(i)) for i in range(30)]
+    result = aggregate("Pune", posts, ["reddit"])
+    assert result.sentiment == {"positive": 0, "negative": 0, "mood": "insufficient data"}
