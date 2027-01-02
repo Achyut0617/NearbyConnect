@@ -84,3 +84,7 @@ def test_history_prefers_real_culture_over_event_halls():
     fort = place("Shaniwar Wada", "culture", "fort")
     hall = place("Some Event Hall", "event_space", "events_venue")
     assert score_place(fort, ["history"])[0] > score_place(hall, ["history"])[0]
+
+
+def test_duplicate_and_blank_interests_cannot_inflate_relevance():
+    assert score_place(COWORK, ["startups", " STARTUPS ", ""]) == score_place(COWORK, ["startups"])

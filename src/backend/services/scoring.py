@@ -80,7 +80,12 @@ def score_place(place: dict, interests: list[str]) -> tuple[int, list[str]]:
 
     score = 0
     reasons: list[str] = []
-    for interest in interests:
+    seen = set()
+    for raw_interest in interests:
+        interest = " ".join(raw_interest.split()).lower()
+        if not interest or interest in seen:
+            continue
+        seen.add(interest)
         points = categories_for(interest).get(category, 0)
         if points:
             score += points
