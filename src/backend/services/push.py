@@ -57,11 +57,13 @@ def notify_user(user_id: int, title: str, body: str, data: dict | None = None) -
             log.warning("push send failed: %s", type(e).__name__)  # no token/user data in logs
             return
 
-        ticket = (result.get("data") or [{}])
+        ticket = result.get("data") if isinstance(result, dict) else None
         ticket = ticket[0] if isinstance(ticket, list) and ticket else ticket
         if isinstance(ticket, dict) and ticket.get("status") == "error":
-            if (ticket.get("details") or {}).get("error") == "DeviceNotRegistered":
+            details = ticket.get("details")
+            error = details.get("error") if isinstance(details, dict) else None
+            if error == "DeviceNotRegistered":
                 user.push_token = None  # app uninstalled / token expired: stop using it
                 db.commit()
             else:
-                log.warning("push rejected: %s", (ticket.get("details") or {}).get("error"))
+                log.warning("push rejected by provider")

@@ -115,3 +115,14 @@ def test_push_never_contains_location(client, make_user, sent_pushes):
 def test_push_token_rejects_inner_whitespace_and_brackets(client, make_user, bad):
     _, headers = make_user()
     assert set_token(client, headers, bad).status_code == 422
+
+
+@pytest.mark.parametrize("payload", [None, [], {"data": {"status": "error", "details": "unexpected"}}])
+def test_malformed_push_response_does_not_break_connect_request(client, make_user, monkeypatch, payload):
+    monkeypatch.setattr("services.push.send_to_expo", lambda message: payload)
+    _, sender = make_user("Sender")
+    uid, recipient = make_user("Recipient")
+    set_token(client, recipient)
+    response = client.post("/connect-requests", json={"to_user_id": uid}, headers=sender)
+    assert response.status_code == 201
+    assert stored_token(uid) == GOOD_TOKEN
