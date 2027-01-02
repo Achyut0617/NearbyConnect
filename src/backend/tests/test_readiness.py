@@ -20,3 +20,9 @@ def test_database_failure_is_private_and_does_not_affect_liveness(client, monkey
     assert response.status_code == 503
     assert response.json() == {"status": "unavailable"}
     assert client.get("/health").json() == {"status": "ok"}
+
+
+def test_health_and_readiness_never_cache_transient_state(client):
+    for path in ("/health", "/ready", "/not-an-endpoint"):
+        response = client.get(path)
+        assert response.headers.get("Cache-Control") == "no-store"
