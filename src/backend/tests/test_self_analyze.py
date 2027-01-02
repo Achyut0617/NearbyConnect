@@ -61,3 +61,9 @@ def test_self_analysis_rejects_individually_oversized_inputs(client, make_user):
     for body in ({"posts": ["x" * 10001]}, {"hashtags": ["#" + "x" * 100]}):
         response = client.post("/me/analyze", headers=headers, json={**STUDENT_POSTS, **body})
         assert response.status_code == 422
+
+
+def test_blank_posts_are_not_a_valid_self_analysis_sample(client, make_user):
+    _, headers = make_user()
+    body = {**STUDENT_POSTS, "posts": [" ", "\n"]}
+    assert client.post("/me/analyze", headers=headers, json=body).status_code == 422

@@ -61,10 +61,11 @@ def suggest_interests(profile: Profile, top: int = 5) -> list[str]:
 def analyze_self(body: AnalyzeBody, _: User = Depends(get_current_user)):
     if not body.consent:
         raise HTTPException(422, "Analysis needs your explicit consent (consent=true).")
-    if not body.posts:
+    posts = [post.strip() for post in body.posts if post.strip()]
+    if not posts:
         raise HTTPException(422, "Send at least one of your own posts to analyse.")
 
-    profile = Profile(posts=body.posts,
+    profile = Profile(posts=posts,
                       post_hours=[h for h in body.post_hours if 0 <= h <= 23],
                       hashtags=body.hashtags)
 
