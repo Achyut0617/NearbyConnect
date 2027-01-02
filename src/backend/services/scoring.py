@@ -111,5 +111,6 @@ def rank_places(places: list[dict], interests: list[str],
         ranked.append({**p, "score": score, "reasons": reasons, "distance_m": dist})
 
     ranked.sort(key=lambda p: (-p["score"],
-                               p["distance_m"] if p["distance_m"] is not None else 0))
+                               p["distance_m"] if p["distance_m"] is not None else 0,
+                               p.get("name", "").casefold(), p.get("osm_id", "")))
     return ranked

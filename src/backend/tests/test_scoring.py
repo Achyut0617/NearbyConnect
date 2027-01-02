@@ -88,3 +88,9 @@ def test_history_prefers_real_culture_over_event_halls():
 
 def test_duplicate_and_blank_interests_cannot_inflate_relevance():
     assert score_place(COWORK, ["startups", " STARTUPS ", ""]) == score_place(COWORK, ["startups"])
+
+
+def test_tied_places_rank_consistently_across_provider_order():
+    a = place("Alpha", "other")
+    b = place("Beta", "other")
+    assert rank_places([b, a], []) == rank_places([a, b], [])
