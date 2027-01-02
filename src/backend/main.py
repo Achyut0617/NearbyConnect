@@ -1,7 +1,9 @@
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from db import migrate_database
@@ -34,6 +36,14 @@ async def protect_private_responses(request, call_next):
     if "authorization" in request.headers or request.method != "GET" or response.status_code == 401:
         response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@app.exception_handler(RequestValidationError)
+async def safe_validation_error(request: Request, exc: RequestValidationError):
+    # Do not return submitted location, recovery codes, or self-analysis posts.
+    errors = [{key: error[key] for key in ("loc", "msg", "type") if key in error}
+              for error in exc.errors()]
+    return JSONResponse({"detail": errors}, status_code=422)
 
 
 app.include_router(location.router)

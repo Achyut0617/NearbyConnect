@@ -108,3 +108,11 @@ def test_bearer_scheme_is_case_insensitive_but_token_is_not(client, make_user):
     assert client.get("/me", headers={"Authorization": "bearer " + token}).status_code == 200
     for bad in ("Bearer", "Bearer " + token + " extra", "Basic " + token):
         assert client.get("/me", headers={"Authorization": bad}).status_code == 401
+
+
+def test_invalid_request_does_not_echo_submitted_private_values(client):
+    secret = "private-recovery-value"
+    response = client.post("/sessions/recover", json={"code": [secret]})
+    assert response.status_code == 422
+    assert secret not in response.text
+    assert response.json()["detail"][0]["loc"] == ["body", "code"]
