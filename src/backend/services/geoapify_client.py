@@ -62,7 +62,8 @@ REQUEST_CATEGORIES = sorted({c.split(".")[0] for c in CATEGORY_MAP} | {
 
 def osm_type_for(categories: list[str]) -> tuple[str, str] | None:
     """Pick the most specific mapped category, e.g. 'catering.cafe' over 'catering'."""
-    for cat in sorted(categories, key=lambda c: c.count("."), reverse=True):
+    for cat in sorted((c for c in categories if isinstance(c, str)),
+                      key=lambda c: c.count("."), reverse=True):
         if cat in CATEGORY_MAP:
             return CATEGORY_MAP[cat]
     return None
@@ -75,20 +76,30 @@ def parse_features(data: dict) -> list[dict]:
     """
     places = []
     for feat in data.get("features", []):
+        if not isinstance(feat, dict):
+            continue
         props = feat.get("properties") or {}
+        if not isinstance(props, dict):
+            continue
         name = props.get("name")
         if not name:
             continue
-        osm_type = osm_type_for(props.get("categories") or [])
+        categories = props.get("categories") or []
+        if not isinstance(categories, list):
+            continue
+        osm_type = osm_type_for(categories)
         if osm_type is None:
             continue
         lat, lon = props.get("lat"), props.get("lon")
         if lat is None or lon is None:
-            coords = (feat.get("geometry") or {}).get("coordinates") or []
-            if len(coords) != 2:
+            geometry = feat.get("geometry") or {}
+            coords = geometry.get("coordinates") if isinstance(geometry, dict) else None
+            if not isinstance(coords, list) or len(coords) != 2:
                 continue
             lon, lat = coords   # GeoJSON order is [lon, lat]
-        osm = (props.get("datasource") or {}).get("raw") or {}
+        datasource = props.get("datasource")
+        osm = datasource.get("raw") if isinstance(datasource, dict) else None
+        osm = osm if isinstance(osm, dict) else {}
         osm_id = (f"{osm.get('osm_type', 'n')}/{osm['osm_id']}" if "osm_id" in osm
                   else f"geoapify/{props.get('place_id', name)}")
         places.append({
