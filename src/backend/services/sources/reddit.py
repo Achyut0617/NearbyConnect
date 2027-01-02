@@ -39,7 +39,14 @@ def _get_token(client: httpx.Client) -> str:
     )
     if resp.status_code != 200:
         raise SourceUnavailable(f"Reddit auth failed (HTTP {resp.status_code})")
-    return resp.json()["access_token"]
+    try:
+        data = resp.json()
+    except ValueError as exc:
+        raise SourceUnavailable("Reddit auth returned invalid JSON") from exc
+    token = data.get("access_token") if isinstance(data, dict) else None
+    if not isinstance(token, str) or not token:
+        raise SourceUnavailable("Reddit auth did not return an access token")
+    return token
 
 
 def search(keyword: str, limit: int = 50, client: httpx.Client | None = None) -> list[Post]:
@@ -56,7 +63,14 @@ def search(keyword: str, limit: int = 50, client: httpx.Client | None = None) ->
         )
         if resp.status_code != 200:
             raise SourceUnavailable(f"Reddit search failed (HTTP {resp.status_code})")
-        return parse(resp.json())
+        try:
+            data = resp.json()
+        except ValueError as exc:
+            raise SourceUnavailable("Reddit search returned invalid JSON") from exc
+        listing = data.get("data") if isinstance(data, dict) else None
+        if not isinstance(listing, dict) or not isinstance(listing.get("children"), list):
+            raise SourceUnavailable("Reddit search returned an invalid response shape")
+        return parse(data)
     except httpx.HTTPError as e:
         raise SourceUnavailable(f"Reddit network error: {type(e).__name__}") from e
     finally:
