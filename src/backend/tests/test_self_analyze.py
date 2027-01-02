@@ -54,3 +54,10 @@ def test_self_analysis_requires_explicit_boolean_consent(client, make_user):
     for value in ("true", 1):
         body = {**STUDENT_POSTS, "consent": value}
         assert client.post("/me/analyze", json=body, headers=headers).status_code == 422
+
+
+def test_self_analysis_rejects_individually_oversized_inputs(client, make_user):
+    _, headers = make_user()
+    for body in ({"posts": ["x" * 10001]}, {"hashtags": ["#" + "x" * 100]}):
+        response = client.post("/me/analyze", headers=headers, json={**STUDENT_POSTS, **body})
+        assert response.status_code == 422

@@ -13,6 +13,8 @@ Uses the trained model if one is present, else the explainable v1 formula.
 
 from __future__ import annotations
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, StrictBool
 
@@ -27,6 +29,8 @@ from services.profiling.types import OCCUPATIONS, Profile
 router = APIRouter()
 
 MAX_POSTS = 500
+PostText = Annotated[str, Field(max_length=10_000)]
+HashtagText = Annotated[str, Field(max_length=100)]
 
 # Load the trained model once at import, if it was built. Else None -> v1 formula.
 _MODEL: OccupationModel | None = OccupationModel.load() if OccupationModel.exists() else None
@@ -34,9 +38,9 @@ _MODEL: OccupationModel | None = OccupationModel.load() if OccupationModel.exist
 
 class AnalyzeBody(BaseModel):
     consent: StrictBool
-    posts: list[str] = Field(default_factory=list, max_length=MAX_POSTS)
+    posts: list[PostText] = Field(default_factory=list, max_length=MAX_POSTS)
     post_hours: list[int] = Field(default_factory=list, max_length=MAX_POSTS)
-    hashtags: list[str] = Field(default_factory=list, max_length=MAX_POSTS)
+    hashtags: list[HashtagText] = Field(default_factory=list, max_length=MAX_POSTS)
 
 
 def suggest_interests(profile: Profile, top: int = 5) -> list[str]:
