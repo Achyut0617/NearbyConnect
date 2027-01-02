@@ -25,11 +25,12 @@ def hash_token(token: str) -> str:
 
 
 def _user_from_header(authorization: str | None, db: Session) -> User | None:
-    if not authorization or not authorization.startswith("Bearer "):
+    if not authorization or not authorization.strip():
         return None
-    token = authorization.removeprefix("Bearer ").strip()
-    if not token:
+    scheme, *parts = authorization.split()
+    if scheme.lower() != "bearer" or len(parts) != 1:
         return None
+    token = parts[0]
     return db.scalar(select(User).where(User.token_hash == hash_token(token)))
 
 

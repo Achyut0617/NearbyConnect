@@ -100,3 +100,11 @@ def test_invalid_interests_never_create_a_partial_account(client):
         assert result.status_code == 422
     with SessionLocal() as db:
         assert db.scalar(select(User)) is None
+
+
+def test_bearer_scheme_is_case_insensitive_but_token_is_not(client, make_user):
+    _, headers = make_user()
+    token = headers["Authorization"].split()[1]
+    assert client.get("/me", headers={"Authorization": "bearer " + token}).status_code == 200
+    for bad in ("Bearer", "Bearer " + token + " extra", "Basic " + token):
+        assert client.get("/me", headers={"Authorization": bad}).status_code == 401
