@@ -139,3 +139,15 @@ def test_places_outside_radius_are_dropped(client):
 def test_default_fetcher_is_the_cached_one():
     from services.place_cache import cached_fetch_places
     assert get_place_fetcher() is cached_fetch_places
+
+
+def test_radius_cutoff_uses_unrounded_distance(client):
+    import math
+    from services.clean import distance_m
+
+    lat = USER_LAT + math.degrees(100.3 / 6371000)
+    assert 100 < distance_m(USER_LAT, USER_LON, lat, USER_LON) < 100.5
+    raw = [{"osm_id": "node/boundary", "name": "Outside", "type_key": "amenity",
+            "type": "cafe", "lat": lat, "lon": USER_LON}]
+    app.dependency_overrides[get_place_fetcher] = lambda: lambda *args: raw
+    assert post(client, radius_m=100).json()["places"] == []

@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field, field_validator
 from auth import get_optional_user
 from models.user import User
 from routers.profile import MAX_INTERESTS, normalize_interests
-from services.clean import clean_places
+from services.clean import clean_places, distance_m
 from services.osm_client import OverpassUnavailable
 from services.place_cache import cached_fetch_places
 from services.scoring import rank_places
@@ -66,11 +66,11 @@ def nearby(req: NearbyRequest,
             detail="Place data service is busy right now. Please try again shortly.",
         )
 
-    ranked = rank_places(clean_places(raw), interests, req.lat, req.lon)
-    # The cache may search slightly wider than asked; keep only places inside
-    # the user's real radius.
-    ranked = [p for p in ranked
-              if p["distance_m"] is None or p["distance_m"] <= req.radius_m]
+    # Filter using the unrounded distance, then round for display in rank_places.
+    # The cache may search slightly wider than asked.
+    places = [p for p in clean_places(raw)
+              if distance_m(req.lat, req.lon, p["lat"], p["lon"]) <= req.radius_m]
+    ranked = rank_places(places, interests, req.lat, req.lon)
     return {
         "radius_m": req.radius_m,
         "interests_used": interests,
