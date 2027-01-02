@@ -47,3 +47,10 @@ def test_nothing_stored_about_posts(client, make_user):
     client.post("/me/analyze", json=STUDENT_POSTS, headers=h)
     me = client.get("/me", headers=h).json()
     assert me == {"id": uid, "display_name": "Asha", "interests": ["ai"]}
+
+
+def test_self_analysis_requires_explicit_boolean_consent(client, make_user):
+    _, headers = make_user()
+    for value in ("true", 1):
+        body = {**STUDENT_POSTS, "consent": value}
+        assert client.post("/me/analyze", json=body, headers=headers).status_code == 422

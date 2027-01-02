@@ -14,7 +14,7 @@ Uses the trained model if one is present, else the explainable v1 formula.
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 
 from auth import get_current_user
 from models.user import User
@@ -33,7 +33,7 @@ _MODEL: OccupationModel | None = OccupationModel.load() if OccupationModel.exist
 
 
 class AnalyzeBody(BaseModel):
-    consent: bool
+    consent: StrictBool
     posts: list[str] = Field(default_factory=list, max_length=MAX_POSTS)
     post_hours: list[int] = Field(default_factory=list, max_length=MAX_POSTS)
     hashtags: list[str] = Field(default_factory=list, max_length=MAX_POSTS)
