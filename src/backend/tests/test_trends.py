@@ -141,3 +141,11 @@ def test_reddit_auth_invalid_response_is_a_skippable_source(monkeypatch, respons
     with httpx.Client(transport=httpx.MockTransport(lambda r: response)) as client:
         with pytest.raises(SourceUnavailable, match="Reddit auth"):
             reddit.search("pune", client=client)
+
+
+@pytest.mark.parametrize("response", [httpx.Response(200, text="not JSON"), httpx.Response(200, json={})])
+def test_youtube_invalid_response_is_a_skippable_source(monkeypatch, response):
+    monkeypatch.setenv("YOUTUBE_API_KEY", "test")
+    with httpx.Client(transport=httpx.MockTransport(lambda r: response)) as client:
+        with pytest.raises(SourceUnavailable, match="YouTube search"):
+            youtube.search("pune", client=client)
