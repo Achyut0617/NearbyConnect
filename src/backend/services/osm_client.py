@@ -55,7 +55,11 @@ def parse_elements(data: dict) -> list[dict]:
     """
     places = []
     for el in data.get("elements", []):
-        tags = el.get("tags", {})
+        if not isinstance(el, dict):
+            continue
+        tags = el.get("tags") or {}
+        if not isinstance(tags, dict):
+            continue
         name = tags.get("name")
         if not name:
             continue
@@ -67,7 +71,7 @@ def parse_elements(data: dict) -> list[dict]:
 
         # Points have lat/lon directly; areas have them under "center".
         point = el if "lat" in el else el.get("center", {})
-        if "lat" not in point or "lon" not in point:
+        if not isinstance(point, dict) or "lat" not in point or "lon" not in point:
             continue
 
         places.append({
@@ -113,10 +117,14 @@ def fetch_places(lat: float, lon: float, radius_m: int,
                 problems.append(f"{url}: response was not JSON")
                 continue
 
+            if not isinstance(data, dict) or not isinstance(data.get("elements"), list):
+                problems.append(f"{url}: invalid response shape")
+                continue
+
             # Overpass sometimes says 200 OK but includes a runtime error "remark".
             remark = data.get("remark", "")
-            if "error" in remark.lower():
-                problems.append(f"{url}: server remark: {remark[:80]}")
+            if isinstance(remark, str) and "error" in remark.lower():
+                problems.append(f"{url}: server reported a runtime error")
                 continue
 
             return parse_elements(data)

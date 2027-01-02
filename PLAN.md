@@ -335,3 +335,22 @@ sessions continue to work. Older apps only sign out locally.
 
 Location is opt-in. The 20-account threshold for public topics and hashtags
 still applies. Profiling stays limited to consented or synthetic inputs.
+
+## 2027-01-02 — Backend hardening follow-up (step 33)
+
+- [x] 33a. Harden session, input validation, and location consent.
+- [x] 33b. Improve nearby place distance boundaries, ranking, cache configuration,
+      and resilience to malformed provider responses.
+- [x] 33c. Protect push device replacement and aggregate sentiment; make
+      self-analysis suggestions follow the original post order.
+- [x] 33d. Add regression tests for those cases.
+
+Verified on Python 3.12: 256 offline tests passed (37 new cases); one optional
+live Overpass test deselected. No migrations or mobile code were changed.
+Live provider credentials, physical-device push delivery, and deployment
+remain unverified. Step 28b still requires a hosting target.
+
+The distance bucket improves privacy of result ordering but does not eliminate
+location inference from repeated searches. Public trend sentiment is suppressed
+when fewer than 20 distinct contributing accounts have positive or negative
+signal; the app receives an "insufficient data" mood.

@@ -146,3 +146,27 @@ def test_real_overpass_finds_places_near_landmark():
     # Shaniwar Wada, Pune: a busy old-city area with many named places.
     places = fetch_places(18.5195, 73.8553, 500)
     assert len(places) > 0
+
+
+def test_wrong_json_shape_falls_back_to_next_server():
+    def handler(request):
+        if str(request.url) == OVERPASS_URLS[0]:
+            return httpx.Response(200, json=["not an Overpass response"])
+        return httpx.Response(200, json=SAMPLE)
+
+    assert len(fetch_places(18.52, 73.85, 1000, client=fake_client(handler))) == 2
+
+
+def test_parser_ignores_bad_records_without_losing_valid_places():
+    broken = [None, {"tags": []}, {"tags": "bad"}, {"tags": {"name": "Bad", "shop": "books"}, "center": None}]
+    assert parse_elements({"elements": broken + SAMPLE["elements"]}) == parse_elements(SAMPLE)
+
+
+def test_provider_remarks_never_leak_coordinates_or_query_content():
+    def handler(request):
+        return httpx.Response(200, json={"elements": [], "remark": "runtime error: 18.5195,73.8553"})
+
+    with pytest.raises(OverpassUnavailable) as err:
+        fetch_places(18.5195, 73.8553, 1000, client=fake_client(handler))
+    assert "runtime error" in str(err.value)
+    assert "18.5195" not in str(err.value) and "73.8553" not in str(err.value)

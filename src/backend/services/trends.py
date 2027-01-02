@@ -88,6 +88,7 @@ def aggregate(
     tag_authors: dict[str, set[str]] = defaultdict(set)
     tag_mentions: dict[str, int] = defaultdict(int)
     sent_pos = sent_neg = 0
+    rated_authors: set[str] = set()
 
     seen = set()
     for p in posts:
@@ -108,8 +109,10 @@ def aggregate(
         s = _sentiment_of(p.text)
         if s > 0:
             sent_pos += 1
+            rated_authors.add(p.author_ref)
         elif s < 0:
             sent_neg += 1
+            rated_authors.add(p.author_ref)
 
     topics = _threshold_counts(topic_authors, topic_mentions, min_authors, limit)
     hashtags = _threshold_counts(tag_authors, tag_mentions, min_authors, limit)
@@ -123,6 +126,9 @@ def aggregate(
             "mostly negative" if sent_neg > sent_pos * 1.2 else "mixed"
         ),
     }
+
+    if len(rated_authors) < min_authors:
+        sentiment = {"positive": 0, "negative": 0, "mood": "insufficient data"}
 
     note = ""
     if not topics and not hashtags:

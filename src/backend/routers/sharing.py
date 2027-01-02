@@ -11,7 +11,7 @@ Rules:
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, StrictBool, model_validator
 from sqlalchemy.orm import Session
 
 from auth import get_current_user, update_current_user
@@ -24,7 +24,7 @@ LOCATION_MAX_AGE = timedelta(hours=2)
 
 
 class LocationUpdate(BaseModel):
-    consent: bool
+    consent: StrictBool
     lat: float | None = Field(None, ge=-90, le=90)
     lon: float | None = Field(None, ge=-180, le=180)
 
@@ -43,7 +43,7 @@ def is_fresh(user: User) -> bool:
         and user.last_lat is not None
         and user.last_lon is not None
         and updated is not None
-        and utcnow() - updated <= LOCATION_MAX_AGE
+        and timedelta(0) <= utcnow() - updated <= LOCATION_MAX_AGE
     )
 
 

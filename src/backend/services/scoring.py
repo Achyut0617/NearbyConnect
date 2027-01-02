@@ -80,7 +80,12 @@ def score_place(place: dict, interests: list[str]) -> tuple[int, list[str]]:
 
     score = 0
     reasons: list[str] = []
-    for interest in interests:
+    seen = set()
+    for raw_interest in interests:
+        interest = " ".join(raw_interest.split()).lower()
+        if not interest or interest in seen:
+            continue
+        seen.add(interest)
         points = categories_for(interest).get(category, 0)
         if points:
             score += points
@@ -106,5 +111,6 @@ def rank_places(places: list[dict], interests: list[str],
         ranked.append({**p, "score": score, "reasons": reasons, "distance_m": dist})
 
     ranked.sort(key=lambda p: (-p["score"],
-                               p["distance_m"] if p["distance_m"] is not None else 0))
+                               p["distance_m"] if p["distance_m"] is not None else 0,
+                               p.get("name", "").casefold(), p.get("osm_id", "")))
     return ranked

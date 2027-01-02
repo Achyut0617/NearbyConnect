@@ -223,3 +223,12 @@ def test_nested_tags_cannot_be_changed_by_other_callers():
     first[0]["tags"]["name"] = "changed"
     original[0]["tags"].clear()
     assert cache.get(1, 2, 300)[0]["tags"]["name"] == "Cafe"
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"ttl_seconds": 0}, {"ttl_seconds": float("nan")}, {"max_entries": 0},
+])
+def test_invalid_cache_configuration_fails_fast(kwargs):
+    fetch, _ = counting_fetcher()
+    with pytest.raises(ValueError):
+        PlaceCache(fetch, **kwargs)

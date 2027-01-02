@@ -13,6 +13,7 @@ import logging
 import re
 
 import httpx
+from sqlalchemy import update
 
 from db import SessionLocal
 from models.user import User
@@ -20,11 +21,11 @@ from models.user import User
 log = logging.getLogger("nearbyconnect.push")
 
 EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
-TOKEN_PATTERN = re.compile(r"^Expo(nent)?PushToken\[[^\]]{1,180}\]$")
+TOKEN_PATTERN = re.compile(r"Expo(nent)?PushToken\[[^\s\[\]]{1,180}\]")
 
 
 def is_valid_token(token: str) -> bool:
-    return bool(TOKEN_PATTERN.match(token))
+    return bool(TOKEN_PATTERN.fullmatch(token))
 
 
 def send_to_expo(message: dict) -> dict:
@@ -57,11 +58,15 @@ def notify_user(user_id: int, title: str, body: str, data: dict | None = None) -
             log.warning("push send failed: %s", type(e).__name__)  # no token/user data in logs
             return
 
-        ticket = (result.get("data") or [{}])
+        ticket = result.get("data") if isinstance(result, dict) else None
         ticket = ticket[0] if isinstance(ticket, list) and ticket else ticket
         if isinstance(ticket, dict) and ticket.get("status") == "error":
-            if (ticket.get("details") or {}).get("error") == "DeviceNotRegistered":
-                user.push_token = None  # app uninstalled / token expired: stop using it
+            details = ticket.get("details")
+            error = details.get("error") if isinstance(details, dict) else None
+            if error == "DeviceNotRegistered":
+                # A response for an old token must not erase a replacement token.
+                db.execute(update(User).where(User.id == user_id, User.push_token == message["to"])
+                           .values(push_token=None).execution_options(synchronize_session=False))
                 db.commit()
             else:
-                log.warning("push rejected: %s", (ticket.get("details") or {}).get("error"))
+                log.warning("push rejected by provider")

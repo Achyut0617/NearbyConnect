@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
-from auth import get_current_user, hash_token, new_token
+from auth import get_current_user, hash_token, new_token, update_current_user
 from db import get_db
 from models.user import User
 
@@ -75,7 +75,5 @@ def get_interests(user: User = Depends(get_current_user)):
 def set_interests(body: InterestsBody, user: User = Depends(get_current_user),
                   db: Session = Depends(get_db)):
     """Replace the user's interest list with the one sent."""
-    user.interests = body.interests
-    db.add(user)
-    db.commit()
-    return {"interests": user.interests}
+    update_current_user(db, user, interests=body.interests)
+    return {"interests": body.interests}

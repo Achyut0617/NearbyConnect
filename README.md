@@ -90,7 +90,7 @@ src/backend/
     place_intel, keywords, trends, sources/   (Stage A+B)
     profiling/            (Stage C: synthetic, features, estimate, model)
   scripts/train_profiling.py
-  tests/                  219 offline tests
+  tests/                  256 offline tests
 src/mobile/               Expo app (src/app = screens, src/lib = logic)
 .github/workflows/ci.yml  backend tests + mobile typecheck + docker build
 ```

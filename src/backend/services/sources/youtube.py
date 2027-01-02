@@ -45,7 +45,13 @@ def search(keyword: str, limit: int = 50, client: httpx.Client | None = None) ->
             raise SourceUnavailable("YouTube quota exceeded or key invalid (HTTP 403)")
         if resp.status_code != 200:
             raise SourceUnavailable(f"YouTube search failed (HTTP {resp.status_code})")
-        return parse(resp.json())
+        try:
+            data = resp.json()
+        except ValueError as exc:
+            raise SourceUnavailable("YouTube search returned invalid JSON") from exc
+        if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+            raise SourceUnavailable("YouTube search returned an invalid response shape")
+        return parse(data)
     except httpx.HTTPError as e:
         raise SourceUnavailable(f"YouTube network error: {type(e).__name__}") from e
     finally:

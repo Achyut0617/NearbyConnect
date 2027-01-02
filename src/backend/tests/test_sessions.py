@@ -134,3 +134,20 @@ def test_delayed_device_updates_cannot_restore_sharing_after_logout(client, make
         assert error.value.status_code == 401
         assert not db.get(User, uid).share_location
         assert db.get(User, uid).push_token is None
+
+
+def test_stale_session_cannot_change_interests(client, make_user):
+    import pytest
+    from fastapi import HTTPException
+    from routers.profile import InterestsBody, set_interests
+
+    uid, headers = make_user(interests=["ai"])
+    with SessionLocal() as db:
+        stale = db.get(User, uid)
+        db.expunge(stale)
+    assert client.delete("/me/session", headers=headers).status_code == 204
+    with SessionLocal() as db:
+        with pytest.raises(HTTPException) as error:
+            set_interests(InterestsBody(interests=["music"]), stale, db)
+        assert error.value.status_code == 401
+        assert db.get(User, uid).interests == ["ai"]

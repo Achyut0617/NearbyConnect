@@ -13,13 +13,15 @@ Uses the trained model if one is present, else the explainable v1 formula.
 
 from __future__ import annotations
 
+import re
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 
 from auth import get_current_user
 from models.user import User
 from services.profiling.estimate import estimate as estimate_v1
-from services.profiling.features import extract_features
 from services.profiling.model import OccupationModel
 from services.profiling.synthetic import VOCAB
 from services.profiling.types import OCCUPATIONS, Profile
@@ -27,23 +29,25 @@ from services.profiling.types import OCCUPATIONS, Profile
 router = APIRouter()
 
 MAX_POSTS = 500
+PostText = Annotated[str, Field(max_length=10_000)]
+HashtagText = Annotated[str, Field(max_length=100)]
 
 # Load the trained model once at import, if it was built. Else None -> v1 formula.
 _MODEL: OccupationModel | None = OccupationModel.load() if OccupationModel.exists() else None
 
 
 class AnalyzeBody(BaseModel):
-    consent: bool
-    posts: list[str] = Field(default_factory=list, max_length=MAX_POSTS)
+    consent: StrictBool
+    posts: list[PostText] = Field(default_factory=list, max_length=MAX_POSTS)
     post_hours: list[int] = Field(default_factory=list, max_length=MAX_POSTS)
-    hashtags: list[str] = Field(default_factory=list, max_length=MAX_POSTS)
+    hashtags: list[HashtagText] = Field(default_factory=list, max_length=MAX_POSTS)
 
 
 def suggest_interests(profile: Profile, top: int = 5) -> list[str]:
     """Pull interest-like words from the user's own posts (their signal vocab)."""
-    feats = extract_features(profile)
-    tokens = profile.text.lower().split()
-    hits = [w for occ in OCCUPATIONS for w in VOCAB[occ] if w in tokens]
+    vocab = {word for occupation in OCCUPATIONS for word in VOCAB[occupation]}
+    tokens = re.findall(r"\b[a-z]+\b", profile.text.lower())
+    hits = [word for word in tokens if word in vocab]
     # Keep order of first appearance, de-duped.
     seen, out = set(), []
     for w in hits:
@@ -57,10 +61,11 @@ def suggest_interests(profile: Profile, top: int = 5) -> list[str]:
 def analyze_self(body: AnalyzeBody, _: User = Depends(get_current_user)):
     if not body.consent:
         raise HTTPException(422, "Analysis needs your explicit consent (consent=true).")
-    if not body.posts:
+    posts = [post.strip() for post in body.posts if post.strip()]
+    if not posts:
         raise HTTPException(422, "Send at least one of your own posts to analyse.")
 
-    profile = Profile(posts=body.posts,
+    profile = Profile(posts=posts,
                       post_hours=[h for h in body.post_hours if 0 <= h <= 23],
                       hashtags=body.hashtags)
 

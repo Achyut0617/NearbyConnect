@@ -17,6 +17,7 @@ Privacy: memory only (gone on restart), coarse grid cells, nothing logged,
 not tied to any user. Matches the "short-lived in-memory cache" rule.
 """
 
+import math
 import threading
 import time
 from collections import OrderedDict
@@ -38,6 +39,10 @@ class PlaceCache:
     def __init__(self, fetch: Fetcher, ttl_seconds: float = TTL_SECONDS,
                  max_entries: int = MAX_ENTRIES,
                  clock: Callable[[], float] = time.monotonic):
+        if not math.isfinite(ttl_seconds) or ttl_seconds <= 0:
+            raise ValueError("ttl_seconds must be finite and positive")
+        if max_entries < 1:
+            raise ValueError("max_entries must be positive")
         self._fetch = fetch
         self._ttl = ttl_seconds
         self._max = max_entries

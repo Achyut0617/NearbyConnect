@@ -162,3 +162,26 @@ def test_minimum_overlap_is_optional_and_bounded(client, make_user):
     assert nearby(client, me, min_shared=3).json()["count"] == 0
     for invalid in (0, 21):
         assert nearby(client, me, min_shared=invalid).status_code == 422
+
+
+def test_future_location_timestamp_is_not_visible(client, make_user):
+    _, me = make_user("Me", ["ai"])
+    uid, other = make_user("Other", ["ai"])
+    share(client, me, HOME)
+    share(client, other, CLOSE)
+    with SessionLocal() as db:
+        db.get(User, uid).location_updated_at = utcnow() + timedelta(hours=1)
+        db.commit()
+    assert nearby(client, me).json()["users"] == []
+
+
+def test_same_distance_bucket_does_not_reveal_exact_distance_order(client, make_user):
+    _, me = make_user("Me", ["ai"])
+    first_id, first = make_user("First", ["ai"])
+    second_id, second = make_user("Second", ["ai"])
+    share(client, me, HOME)
+    share(client, first, (18.5208, 73.85))
+    share(client, second, (18.5201, 73.85))
+    matches = nearby(client, me).json()["users"]
+    assert [m["approx_distance_m"] for m in matches] == [100, 100]
+    assert [m["user_id"] for m in matches] == [first_id, second_id]

@@ -132,3 +132,26 @@ def test_overlapping_keyword_results_count_once_per_post():
     assert (cricket.distinct_authors, cricket.mentions) == (2, 3)
     assert "item-a" not in str(result.to_dict())
     assert not aggregate("Pune", [a] * 40, ["reddit"]).topics
+
+
+@pytest.mark.parametrize("response", [httpx.Response(200, text="not JSON"), httpx.Response(200, json={})])
+def test_reddit_auth_invalid_response_is_a_skippable_source(monkeypatch, response):
+    monkeypatch.setenv("REDDIT_CLIENT_ID", "test")
+    monkeypatch.setenv("REDDIT_CLIENT_SECRET", "test")
+    with httpx.Client(transport=httpx.MockTransport(lambda r: response)) as client:
+        with pytest.raises(SourceUnavailable, match="Reddit auth"):
+            reddit.search("pune", client=client)
+
+
+@pytest.mark.parametrize("response", [httpx.Response(200, text="not JSON"), httpx.Response(200, json={})])
+def test_youtube_invalid_response_is_a_skippable_source(monkeypatch, response):
+    monkeypatch.setenv("YOUTUBE_API_KEY", "test")
+    with httpx.Client(transport=httpx.MockTransport(lambda r: response)) as client:
+        with pytest.raises(SourceUnavailable, match="YouTube search"):
+            youtube.search("pune", client=client)
+
+
+def test_sentiment_requires_distinct_author_threshold():
+    posts = [Post("reddit", "love cricket", "same-account", post_ref=str(i)) for i in range(30)]
+    result = aggregate("Pune", posts, ["reddit"])
+    assert result.sentiment == {"positive": 0, "negative": 0, "mood": "insufficient data"}
