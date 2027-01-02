@@ -86,7 +86,7 @@ def distance_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 def _valid_coords(place: dict) -> bool:
     lat, lon = place.get("lat"), place.get("lon")
-    if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
+    if type(lat) not in (int, float) or type(lon) not in (int, float):
         return False
     return -90 <= lat <= 90 and -180 <= lon <= 180
 

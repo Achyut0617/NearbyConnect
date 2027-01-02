@@ -151,3 +151,8 @@ def test_historic_places_are_culture():
 
 def test_schools_are_not_education():
     assert categorize("amenity", "school") == "other"
+
+
+def test_boolean_coordinates_are_not_valid_positions():
+    raw = [place("node/1", "Boolean lat", lat=True), place("node/2", "Boolean lon", lon=False)]
+    assert clean_places(raw) == []
