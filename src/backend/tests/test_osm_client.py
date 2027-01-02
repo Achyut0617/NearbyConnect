@@ -155,3 +155,8 @@ def test_wrong_json_shape_falls_back_to_next_server():
         return httpx.Response(200, json=SAMPLE)
 
     assert len(fetch_places(18.52, 73.85, 1000, client=fake_client(handler))) == 2
+
+
+def test_parser_ignores_bad_records_without_losing_valid_places():
+    broken = [None, {"tags": []}, {"tags": "bad"}, {"tags": {"name": "Bad", "shop": "books"}, "center": None}]
+    assert parse_elements({"elements": broken + SAMPLE["elements"]}) == parse_elements(SAMPLE)

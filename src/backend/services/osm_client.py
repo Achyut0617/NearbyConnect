@@ -55,7 +55,11 @@ def parse_elements(data: dict) -> list[dict]:
     """
     places = []
     for el in data.get("elements", []):
-        tags = el.get("tags", {})
+        if not isinstance(el, dict):
+            continue
+        tags = el.get("tags") or {}
+        if not isinstance(tags, dict):
+            continue
         name = tags.get("name")
         if not name:
             continue
@@ -67,7 +71,7 @@ def parse_elements(data: dict) -> list[dict]:
 
         # Points have lat/lon directly; areas have them under "center".
         point = el if "lat" in el else el.get("center", {})
-        if "lat" not in point or "lon" not in point:
+        if not isinstance(point, dict) or "lat" not in point or "lon" not in point:
             continue
 
         places.append({
