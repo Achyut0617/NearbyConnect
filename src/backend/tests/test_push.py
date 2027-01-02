@@ -109,3 +109,9 @@ def test_push_never_contains_location(client, make_user, sent_pushes):
     client.post("/connect-requests", json={"to_user_id": bob_id}, headers=alice)
     text = str(sent_pushes)
     assert "18.5234" not in text and "73.8567" not in text
+
+
+@pytest.mark.parametrize("bad", ["ExpoPushToken[a b]", "ExpoPushToken[a[b]", "ExpoPushToken[a\nb]"])
+def test_push_token_rejects_inner_whitespace_and_brackets(client, make_user, bad):
+    _, headers = make_user()
+    assert set_token(client, headers, bad).status_code == 422

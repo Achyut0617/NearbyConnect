@@ -20,11 +20,11 @@ from models.user import User
 log = logging.getLogger("nearbyconnect.push")
 
 EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
-TOKEN_PATTERN = re.compile(r"^Expo(nent)?PushToken\[[^\]]{1,180}\]$")
+TOKEN_PATTERN = re.compile(r"Expo(nent)?PushToken\[[^\s\[\]]{1,180}\]")
 
 
 def is_valid_token(token: str) -> bool:
-    return bool(TOKEN_PATTERN.match(token))
+    return bool(TOKEN_PATTERN.fullmatch(token))
 
 
 def send_to_expo(message: dict) -> dict:
