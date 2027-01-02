@@ -113,9 +113,13 @@ def fetch_places(lat: float, lon: float, radius_m: int,
                 problems.append(f"{url}: response was not JSON")
                 continue
 
+            if not isinstance(data, dict) or not isinstance(data.get("elements"), list):
+                problems.append(f"{url}: invalid response shape")
+                continue
+
             # Overpass sometimes says 200 OK but includes a runtime error "remark".
             remark = data.get("remark", "")
-            if "error" in remark.lower():
+            if isinstance(remark, str) and "error" in remark.lower():
                 problems.append(f"{url}: server remark: {remark[:80]}")
                 continue
 

@@ -146,3 +146,12 @@ def test_real_overpass_finds_places_near_landmark():
     # Shaniwar Wada, Pune: a busy old-city area with many named places.
     places = fetch_places(18.5195, 73.8553, 500)
     assert len(places) > 0
+
+
+def test_wrong_json_shape_falls_back_to_next_server():
+    def handler(request):
+        if str(request.url) == OVERPASS_URLS[0]:
+            return httpx.Response(200, json=["not an Overpass response"])
+        return httpx.Response(200, json=SAMPLE)
+
+    assert len(fetch_places(18.52, 73.85, 1000, client=fake_client(handler))) == 2
