@@ -126,3 +126,21 @@ def test_malformed_push_response_does_not_break_connect_request(client, make_use
     response = client.post("/connect-requests", json={"to_user_id": uid}, headers=sender)
     assert response.status_code == 201
     assert stored_token(uid) == GOOD_TOKEN
+
+
+def test_dead_token_response_does_not_erase_new_device(client, make_user, monkeypatch):
+    from services.push import notify_user
+
+    uid, headers = make_user()
+    set_token(client, headers)
+    new_token = "ExpoPushToken[new-device]"
+
+    def replace_during_send(message):
+        with SessionLocal() as db:
+            db.get(User, uid).push_token = new_token
+            db.commit()
+        return {"data": {"status": "error", "details": {"error": "DeviceNotRegistered"}}}
+
+    monkeypatch.setattr("services.push.send_to_expo", replace_during_send)
+    notify_user(uid, "Test", "Test")
+    assert stored_token(uid) == new_token

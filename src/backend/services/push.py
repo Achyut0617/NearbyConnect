@@ -13,6 +13,7 @@ import logging
 import re
 
 import httpx
+from sqlalchemy import update
 
 from db import SessionLocal
 from models.user import User
@@ -63,7 +64,9 @@ def notify_user(user_id: int, title: str, body: str, data: dict | None = None) -
             details = ticket.get("details")
             error = details.get("error") if isinstance(details, dict) else None
             if error == "DeviceNotRegistered":
-                user.push_token = None  # app uninstalled / token expired: stop using it
+                # A response for an old token must not erase a replacement token.
+                db.execute(update(User).where(User.id == user_id, User.push_token == message["to"])
+                           .values(push_token=None).execution_options(synchronize_session=False))
                 db.commit()
             else:
                 log.warning("push rejected by provider")
