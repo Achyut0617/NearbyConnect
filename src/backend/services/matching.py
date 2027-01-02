@@ -45,10 +45,8 @@ def find_matches(me: User, candidates: list[User], radius_m: int) -> list[dict]:
             "display_name": other.display_name,
             "shared_interests": shared,
             "approx_distance_m": rough_distance(d),
-            "_exact": d,  # only for sorting; removed below
         })
 
-    results.sort(key=lambda r: (-len(r["shared_interests"]), r["_exact"]))
-    for r in results:
-        del r["_exact"]
+    # Avoid revealing finer distance information through ordering inside a bucket.
+    results.sort(key=lambda r: (-len(r["shared_interests"]), r["approx_distance_m"], r["user_id"]))
     return results
