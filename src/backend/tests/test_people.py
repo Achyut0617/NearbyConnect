@@ -162,3 +162,14 @@ def test_minimum_overlap_is_optional_and_bounded(client, make_user):
     assert nearby(client, me, min_shared=3).json()["count"] == 0
     for invalid in (0, 21):
         assert nearby(client, me, min_shared=invalid).status_code == 422
+
+
+def test_future_location_timestamp_is_not_visible(client, make_user):
+    _, me = make_user("Me", ["ai"])
+    uid, other = make_user("Other", ["ai"])
+    share(client, me, HOME)
+    share(client, other, CLOSE)
+    with SessionLocal() as db:
+        db.get(User, uid).location_updated_at = utcnow() + timedelta(hours=1)
+        db.commit()
+    assert nearby(client, me).json()["users"] == []

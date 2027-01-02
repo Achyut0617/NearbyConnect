@@ -43,7 +43,7 @@ def is_fresh(user: User) -> bool:
         and user.last_lat is not None
         and user.last_lon is not None
         and updated is not None
-        and utcnow() - updated <= LOCATION_MAX_AGE
+        and timedelta(0) <= utcnow() - updated <= LOCATION_MAX_AGE
     )
 
 
