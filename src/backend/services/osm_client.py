@@ -124,7 +124,7 @@ def fetch_places(lat: float, lon: float, radius_m: int,
             # Overpass sometimes says 200 OK but includes a runtime error "remark".
             remark = data.get("remark", "")
             if isinstance(remark, str) and "error" in remark.lower():
-                problems.append(f"{url}: server remark: {remark[:80]}")
+                problems.append(f"{url}: server reported a runtime error")
                 continue
 
             return parse_elements(data)
