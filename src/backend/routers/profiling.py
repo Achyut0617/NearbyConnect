@@ -13,6 +13,7 @@ Uses the trained model if one is present, else the explainable v1 formula.
 
 from __future__ import annotations
 
+import re
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -21,7 +22,6 @@ from pydantic import BaseModel, Field, StrictBool
 from auth import get_current_user
 from models.user import User
 from services.profiling.estimate import estimate as estimate_v1
-from services.profiling.features import extract_features
 from services.profiling.model import OccupationModel
 from services.profiling.synthetic import VOCAB
 from services.profiling.types import OCCUPATIONS, Profile
@@ -45,9 +45,9 @@ class AnalyzeBody(BaseModel):
 
 def suggest_interests(profile: Profile, top: int = 5) -> list[str]:
     """Pull interest-like words from the user's own posts (their signal vocab)."""
-    feats = extract_features(profile)
-    tokens = profile.text.lower().split()
-    hits = [w for occ in OCCUPATIONS for w in VOCAB[occ] if w in tokens]
+    vocab = {word for occupation in OCCUPATIONS for word in VOCAB[occupation]}
+    tokens = re.findall(r"\b[a-z]+\b", profile.text.lower())
+    hits = [word for word in tokens if word in vocab]
     # Keep order of first appearance, de-duped.
     seen, out = set(), []
     for w in hits:

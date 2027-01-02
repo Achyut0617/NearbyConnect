@@ -67,3 +67,10 @@ def test_blank_posts_are_not_a_valid_self_analysis_sample(client, make_user):
     _, headers = make_user()
     body = {**STUDENT_POSTS, "posts": [" ", "\n"]}
     assert client.post("/me/analyze", headers=headers, json=body).status_code == 422
+
+
+def test_interest_suggestions_follow_first_occurrence_and_ignore_punctuation():
+    from routers.profiling import suggest_interests
+    from services.profiling.types import Profile
+    profile = Profile(posts=["Cricket! Campus, exam. Cricket again."])
+    assert suggest_interests(profile)[:3] == ["cricket", "campus", "exam"]
