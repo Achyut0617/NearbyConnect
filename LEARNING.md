@@ -139,3 +139,19 @@ compare it with the assertions in [the session tests](src/backend/tests/test_ses
 
 ## Still confusing
 - (fill in as we go)
+
+## Step 33 — Make edge cases safe (2027-01-02)
+
+- HTTP auth schemes are case-insensitive; the credential itself is not.
+- Check the current token during database writes to avoid accepting delayed
+  profile changes after logout. For push invalidation, compare the exact device
+  token that was sent before clearing it.
+- Validate upstream JSON envelopes and skip unusable records so provider
+  failures remain recoverable rather than becoming API crashes.
+- Compare exact distance to a requested radius before rounding for display.
+  For nearby people, sort within a coarse distance bucket by stable ID, not
+  the private exact distance.
+- Explicit consent must be a JSON boolean. Validation failures should not
+  echo sensitive request data, and small public sentiment samples are hidden.
+- Testing: 37 new offline cases, including malformed inputs, token replacement,
+  provider errors, privacy boundaries and distance edges; 256 passed.
