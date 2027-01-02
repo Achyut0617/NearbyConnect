@@ -156,3 +156,9 @@ def test_schools_are_not_education():
 def test_boolean_coordinates_are_not_valid_positions():
     raw = [place("node/1", "Boolean lat", lat=True), place("node/2", "Boolean lon", lon=False)]
     assert clean_places(raw) == []
+
+
+def test_antipodal_and_dateline_distances_are_finite():
+    import math
+    assert math.isclose(distance_m(12.3, 45.6, -12.3, -134.4), math.pi * 6371000, rel_tol=1e-7)
+    assert 220 < distance_m(0, 179.999, 0, -179.999) < 224

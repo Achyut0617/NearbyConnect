@@ -81,7 +81,8 @@ def distance_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     dp = math.radians(lat2 - lat1)
     dl = math.radians(lon2 - lon1)
     a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-    return 2 * r * math.asin(math.sqrt(a))
+    # Roundoff can move the haversine outside its valid range near antipodes.
+    return 2 * r * math.asin(math.sqrt(min(1.0, max(0.0, a))))
 
 
 def _valid_coords(place: dict) -> bool:
