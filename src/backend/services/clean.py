@@ -60,8 +60,8 @@ KEY_TO_CATEGORY = {
 
 def categorize(type_key: str | None, type_value: str | None) -> str:
     """Map an OSM tag like ("amenity", "cafe") to one of CATEGORIES."""
-    key = (type_key or "").strip().lower()
-    value = (type_value or "").strip().lower()
+    key = type_key.strip().lower() if isinstance(type_key, str) else ""
+    value = type_value.strip().lower() if isinstance(type_value, str) else ""
     if (key, value) in TAG_TO_CATEGORY:
         return TAG_TO_CATEGORY[(key, value)]
     return KEY_TO_CATEGORY.get(key, "other")
@@ -101,11 +101,15 @@ def clean_places(raw: list[dict]) -> list[dict]:
     seen_ids: set[str] = set()
 
     for place in raw:
+        if not isinstance(place, dict):
+            continue
         name = clean_name(place.get("name"))
         if not name or not _valid_coords(place):
             continue
 
         osm_id = place.get("osm_id")
+        if not isinstance(osm_id, str):
+            continue
         if osm_id and osm_id in seen_ids:
             continue
 

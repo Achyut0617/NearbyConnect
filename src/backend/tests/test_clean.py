@@ -162,3 +162,10 @@ def test_antipodal_and_dateline_distances_are_finite():
     import math
     assert math.isclose(distance_m(12.3, 45.6, -12.3, -134.4), math.pi * 6371000, rel_tol=1e-7)
     assert 220 < distance_m(0, 179.999, 0, -179.999) < 224
+
+
+def test_malformed_provider_items_do_not_break_cleaning():
+    valid = place("node/1", "Valid")
+    malformed = place(["unexpected"], "Broken ID")
+    assert clean_places([None, 5, malformed, valid]) == clean_places([valid])
+    assert categorize(["amenity"], {"type": "cafe"}) == "other"
