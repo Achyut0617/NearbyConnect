@@ -92,3 +92,12 @@ def test_is_fresh_rules():
     u.location_updated_at = utcnow()
     u.share_location = False
     assert not is_fresh(u)                     # not sharing
+
+
+def test_location_consent_requires_a_json_boolean(client, make_user):
+    uid, headers = make_user()
+    for value in ("true", 1):
+        response = client.put("/me/location", headers=headers,
+                              json={"consent": value, "lat": 18.5, "lon": 73.8})
+        assert response.status_code == 422
+    assert client.get("/me/location", headers=headers).json()["sharing"] is False
