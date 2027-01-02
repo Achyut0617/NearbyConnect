@@ -101,3 +101,9 @@ def test_network_error_raises():
         raise httpx.ConnectTimeout("slow")
     with pytest.raises(GeoapifyUnavailable, match="ConnectTimeout"):
         fetch_places(18.5, 73.8, 500, client=fake_client(handler), api_key="k")
+
+
+def test_geoapify_rejects_wrong_json_envelope():
+    with pytest.raises(GeoapifyUnavailable, match="invalid response shape"):
+        fetch_places(18.5, 73.8, 500, client=fake_client(
+            lambda r: httpx.Response(200, json=[])), api_key="k")

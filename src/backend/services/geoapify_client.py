@@ -133,6 +133,8 @@ def fetch_places(lat: float, lon: float, radius_m: int,
             data = resp.json()
         except ValueError as e:
             raise GeoapifyUnavailable("response was not JSON") from e
+        if not isinstance(data, dict) or not isinstance(data.get("features"), list):
+            raise GeoapifyUnavailable("invalid response shape")
         return parse_features(data)
     finally:
         if own_client:
